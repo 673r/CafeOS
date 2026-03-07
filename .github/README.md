@@ -81,7 +81,7 @@ See [COMPATIBILITY.md](../COMPATIBILITY.md) for full list.
 
 ## 🐛 Known Issues
 
-See [Issues](https://github.com/yourusername/CafeOS/issues) page.
+See [Issues](https://github.com/673r/CafeOS/issues) page.
 
 ### Critical
 
@@ -95,8 +95,8 @@ None currently
 
 ## 📞 Support
 
-- **Issues**: [GitHub Issues](https://github.com/yourusername/CafeOS/issues)
-- **Discussions**: [GitHub Discussions](https://github.com/yourusername/CafeOS/discussions)
+- **Issues**: [GitHub Issues](https://github.com/673r/CafeOS/issues)
+- **Discussions**: [GitHub Discussions](https://github.com/673r/CafeOS/discussions)
 - **Discord**: [Join our server](#) (coming soon)
 
 ## 📄 License
