@@ -32,7 +32,7 @@ RUN apt-get update && apt-get install -y \
     tar \
     unzip \
     wget \
-    which \
+    debianutils \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 

@@ -6,17 +6,18 @@ services:
       context: .
       dockerfile: Dockerfile
     container_name: cafeos-builder
+    user: builder
     volumes:
-      - ./buildroot:/home/builder/cafeos-external:rw
-      - buildroot-dl:/home/builder/buildroot/dl:rw
-      - buildroot-output:/home/builder/buildroot/output:rw
+      # Mount buildroot external tree
+      - ./buildroot:/home/builder/cafeos-external:ro
+      # Mount source code
+      - ./src:/home/builder/src:ro
+      # Persistent volumes for build artifacts (local directories)
+      - ./.docker-volumes/buildroot-dl:/home/builder/buildroot/dl
+      - ./.docker-volumes/buildroot-output:/home/builder/buildroot/output
     working_dir: /home/builder/buildroot
     tty: true
     stdin_open: true
     environment:
       - BR2_EXTERNAL=/home/builder/cafeos-external
     command: /bin/bash
-
-volumes:
-  buildroot-dl:
-  buildroot-output:

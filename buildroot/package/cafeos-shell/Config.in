@@ -1,0 +1,7 @@
+config BR2_PACKAGE_CAFEOS_SHELL
+	bool "cafeos-shell"
+	depends on BR2_PACKAGE_QT6
+	help
+	  CafeOS Native Shell - Wii U style launcher
+	  
+	  Native Qt6-based shell for CafeOS Linux.

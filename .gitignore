@@ -1,6 +1,7 @@
 # Build outputs
 buildroot/output/
 buildroot/dl/
+.docker-volumes/
 *.o
 *.a
 *.so
