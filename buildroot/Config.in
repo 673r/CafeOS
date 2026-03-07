@@ -1,0 +1,2 @@
+# CafeOS External Configuration
+source "$BR2_EXTERNAL_CAFEOS_PATH/package/cafeos-shell/Config.in"

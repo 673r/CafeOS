@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=CafeOS
+Description=CafeOS Boot Splash
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/cafeos
+ScriptFile=/usr/share/plymouth/themes/cafeos/cafeos.script

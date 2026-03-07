@@ -1,0 +1,22 @@
+version: '3.8'
+
+services:
+  cafeos-builder:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: cafeos-builder
+    volumes:
+      - ./buildroot:/home/builder/cafeos-external:rw
+      - buildroot-dl:/home/builder/buildroot/dl:rw
+      - buildroot-output:/home/builder/buildroot/output:rw
+    working_dir: /home/builder/buildroot
+    tty: true
+    stdin_open: true
+    environment:
+      - BR2_EXTERNAL=/home/builder/cafeos-external
+    command: /bin/bash
+
+volumes:
+  buildroot-dl:
+  buildroot-output:

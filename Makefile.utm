@@ -1,0 +1,54 @@
+# CafeOS Makefile for UTM Testing
+
+.PHONY: help utm-image utm-run utm-ssh utm-deploy clean-utm
+
+help:
+	@echo "CafeOS UTM Testing Commands:"
+	@echo "  make utm-image    - Build x86_64 image for UTM"
+	@echo "  make utm-run      - Start UTM VM"
+	@echo "  make utm-ssh      - SSH into running VM"
+	@echo "  make utm-deploy   - Deploy shell to VM"
+	@echo "  make clean-utm    - Clean UTM build"
+
+# Build x86_64 image for faster UTM testing
+utm-image:
+	@echo "Building x86_64 image for UTM..."
+	docker-compose exec cafeos-builder bash -c "\
+		cd /home/builder/buildroot && \
+		make qemu_x86_64_defconfig && \
+		echo 'BR2_PACKAGE_QT6=y' >> .config && \
+		echo 'BR2_PACKAGE_MESA3D=y' >> .config && \
+		make olddefconfig && \
+		make -j\$$(nproc)"
+	@echo "Image ready: buildroot/output/images/"
+
+# Run with QEMU (for testing without UTM)
+utm-run:
+	@echo "Starting QEMU VM..."
+	qemu-system-x86_64 \
+		-M pc \
+		-m 4096 \
+		-smp 4 \
+		-kernel buildroot/output/images/bzImage \
+		-drive file=buildroot/output/images/rootfs.ext2,if=virtio,format=raw \
+		-append "root=/dev/vda console=ttyS0" \
+		-nographic \
+		-net nic,model=virtio \
+		-net user,hostfwd=tcp::2222-:22
+
+# SSH into VM
+utm-ssh:
+	@echo "Connecting to VM..."
+	ssh -p 2222 root@localhost
+
+# Deploy shell binary to VM
+utm-deploy:
+	@echo "Deploying shell to VM..."
+	cd src/shell/build && \
+	scp -P 2222 cafeos-shell root@localhost:/opt/cafeos/
+	@echo "Restarting shell service..."
+	ssh -p 2222 root@localhost "systemctl restart cafeos-shell"
+
+# Clean UTM build
+clean-utm:
+	docker-compose exec cafeos-builder bash -c "cd /home/builder/buildroot && make clean"
