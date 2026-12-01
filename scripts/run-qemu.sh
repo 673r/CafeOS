@@ -34,6 +34,7 @@ run_qmp_verify() {
     local menu_ppm="$OUT_DIR/verify-menu.ppm"
     local preview_ppm="$OUT_DIR/verify-preview.ppm"
     local options_ppm="$OUT_DIR/verify-options.ppm"
+    local settings_ppm="$OUT_DIR/verify-settings.ppm"
     local home_ppm="$OUT_DIR/verify-home.ppm"
 
     echo "[CafeOS Verify] Waiting for CAFEOS_SHELL_READY on serial log..."
@@ -53,10 +54,10 @@ run_qmp_verify() {
     fi
 
     sleep 2
-    python3 - "$qmp_sock" "$boot_ppm" "$menu_ppm" "$preview_ppm" "$options_ppm" "$home_ppm" <<'PYEOF'
+    python3 - "$qmp_sock" "$boot_ppm" "$menu_ppm" "$preview_ppm" "$options_ppm" "$settings_ppm" "$home_ppm" <<'PYEOF'
 import json, socket, sys, time
 
-sock_path, boot_ppm, menu_ppm, preview_ppm, options_ppm, home_ppm = sys.argv[1:7]
+sock_path, boot_ppm, menu_ppm, preview_ppm, options_ppm, settings_ppm, home_ppm = sys.argv[1:8]
 
 s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
 s.settimeout(10)
@@ -87,26 +88,56 @@ def cmd(execute, arguments=None):
     s.sendall((json.dumps(payload) + "\r\n").encode("utf-8"))
     return recv_msg()
 
-hello = recv_msg()
+def move_abs(x, y):
+    # usb-tablet uses 0..32767 absolute coordinates
+    ax = int(max(0, min(32767, x * 32767 // 1280)))
+    ay = int(max(0, min(32767, y * 32767 // 720)))
+    cmd("input-send-event", {"events": [
+        {"type": "abs", "data": {"axis": "x", "value": ax}},
+        {"type": "abs", "data": {"axis": "y", "value": ay}},
+    ]})
+
+def click_abs(x, y):
+    move_abs(x, y)
+    time.sleep(0.15)
+    cmd("input-send-event", {"events": [{"type": "btn", "data": {"down": True, "button": "left"}}]})
+    time.sleep(0.1)
+    cmd("input-send-event", {"events": [{"type": "btn", "data": {"down": False, "button": "left"}}]})
+
+recv_msg()
 cmd("qmp_capabilities")
 cmd("screendump", {"filename": boot_ppm})
-time.sleep(0.5)
+time.sleep(0.4)
 cmd("send-key", {"keys": [{"type": "qcode", "data": "ret"}]})
-time.sleep(1.3)
+time.sleep(1.0)
+move_abs(640, 390)
+time.sleep(0.6)
 cmd("screendump", {"filename": menu_ppm})
-time.sleep(0.4)
-cmd("send-key", {"keys": [{"type": "qcode", "data": "ret"}]})
-time.sleep(1.0)
+time.sleep(0.3)
+click_abs(228, 106) # Disc Channel
+time.sleep(0.9)
+move_abs(640, 390)
+time.sleep(0.3)
 cmd("screendump", {"filename": preview_ppm})
-time.sleep(0.4)
+time.sleep(0.3)
 cmd("send-key", {"keys": [{"type": "qcode", "data": "esc"}]})
-time.sleep(0.8)
+time.sleep(0.9)
 cmd("send-key", {"keys": [{"type": "qcode", "data": "w"}]})
-time.sleep(1.0)
+time.sleep(0.8)
 cmd("screendump", {"filename": options_ppm})
-time.sleep(0.4)
+time.sleep(0.3)
+click_abs(890, 336) # Wii Settings icon
+time.sleep(0.7)
+cmd("screendump", {"filename": settings_ppm})
+time.sleep(0.3)
+cmd("send-key", {"keys": [{"type": "qcode", "data": "esc"}]})
+time.sleep(0.5)
+cmd("send-key", {"keys": [{"type": "qcode", "data": "esc"}]})
+time.sleep(0.6)
 cmd("send-key", {"keys": [{"type": "qcode", "data": "h"}]})
-time.sleep(1.0)
+time.sleep(0.7)
+move_abs(910, 460)
+time.sleep(0.25)
 cmd("screendump", {"filename": home_ppm})
 time.sleep(0.3)
 cmd("quit")
@@ -114,7 +145,7 @@ s.close()
 PYEOF
 
     if command -v sips >/dev/null 2>&1; then
-        for f in verify-boot verify-menu verify-preview verify-options verify-home; do
+        for f in verify-boot verify-menu verify-preview verify-options verify-settings verify-home; do
             sips -s format png "$OUT_DIR/${f}.ppm" --out "$OUT_DIR/${f}.png" >/dev/null 2>&1 || true
         done
     fi
@@ -177,7 +208,7 @@ if [ "$ARCH" = "arm64" ]; then
             -bios /opt/homebrew/share/qemu/edk2-aarch64-code.fd \
             -drive "file=$DISK_IMG,if=virtio,format=raw" \
             -device virtio-gpu-pci,xres=1280,yres=720 \
-            -display cocoa \
+            -display cocoa,show-cursor=off \
             -device qemu-xhci \
             -device usb-kbd \
             -device usb-tablet \
@@ -197,7 +228,7 @@ if [ "$ARCH" = "arm64" ]; then
             -append "root=LABEL=CAFEOS_ROOT rw quiet loglevel=3 vt.global_cursor_default=0 console=ttyAMA0" \
             -drive "file=$ROOTFS,if=virtio,format=raw" \
             -device virtio-gpu-pci,xres=1280,yres=720 \
-            -display cocoa \
+            -display cocoa,show-cursor=off \
             -device qemu-xhci \
             -device usb-kbd \
             -device usb-tablet \
@@ -215,7 +246,7 @@ else
         -bios /opt/homebrew/share/qemu/edk2-x86_64-code.fd \
         -drive "file=$DISK_IMG,if=virtio,format=raw" \
         -device virtio-gpu-pci,xres=1280,yres=720 \
-        -display cocoa \
+        -display cocoa,show-cursor=off \
         -device qemu-xhci \
         -device usb-kbd \
         -device usb-tablet \

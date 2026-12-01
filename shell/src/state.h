@@ -137,21 +137,49 @@ typedef struct {
     char error_title[96];
     char error_body[256];
 
-    /* Pointer & smooth animations */
+    /* Pointer & smooth 60 FPS animations */
     float pointer_x;
     float pointer_y;
     float prev_pointer_x;
     float pointer_tilt;
-    float pointer_trail_x[6];
-    float pointer_trail_y[6];
     bool pointer_visible;
+    bool pointer_down;
+    bool using_keyboard_focus;
     uint32_t last_input_tick;
+
     float tile_scale[SLOTS_PER_PAGE];
     float btn_wii_scale;
     float btn_mail_scale;
     float arrow_l_scale;
     float arrow_r_scale;
+    float preview_back_scale;
+    float preview_start_scale;
+    float opt_data_scale;
+    float opt_set_scale;
     float transition_alpha;
+
+    /* Wii Channel Zoom-In/Out transition */
+    float zoom_progress;
+    bool zoom_opening;
+    bool zoom_closing;
+    int zoom_slot;
+    float zoom_origin_x;
+    float zoom_origin_y;
+    float zoom_origin_w;
+    float zoom_origin_h;
+
+    /* Wii Menu horizontal page slide */
+    float page_slide_x;
+    int prev_page;
+
+    /* Wii HOME Menu slide-in/out overlay */
+    float home_anim;
+    bool home_closing;
+
+    /* Hover tooltip fade */
+    float tooltip_alpha;
+    int tooltip_slot;
+
     char toast_msg[160];
     uint32_t toast_until;
 

@@ -52,12 +52,9 @@ EOF
 
 for png in "$WORKSPACE"/shell/assets/ui/*.png; do
     fname="$(basename "$png")"
-    debugfs -w "$ROOTFS_IMG" <<EOF
-rm /usr/share/cafeos/ui/$fname
-write $png /usr/share/cafeos/ui/$fname
-set_inode_field /usr/share/cafeos/ui/$fname mode 0100644
-EOF
-done
+    printf 'rm /usr/share/cafeos/ui/%s\nwrite %s /usr/share/cafeos/ui/%s\nset_inode_field /usr/share/cafeos/ui/%s mode 0100644\n' \
+        "$fname" "$png" "$fname" "$fname"
+done | debugfs -w "$ROOTFS_IMG" >/dev/null
 
 echo "[CafeOS Sync] Verifying injected files in $ROOTFS_IMG..."
 debugfs "$ROOTFS_IMG" -R "stat /usr/bin/cafe-iosd" | grep -E 'Type:|Mode:'

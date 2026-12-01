@@ -1,5 +1,6 @@
 #include "assets.h"
 #include <png.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -95,27 +96,110 @@ static SDL_Texture *load_ui_asset(SDL_Renderer *r, const char *name) {
     return load_png_file(r, p);
 }
 
+typedef struct {
+    size_t offset;
+    const char *filename;
+} AssetEntry;
+
+static const AssetEntry k_asset_table[] = {
+    {offsetof(UIAssets, btn_wii),              "btn_wii.png"},
+    {offsetof(UIAssets, btn_mail),             "btn_mail.png"},
+    {offsetof(UIAssets, btn_wii_menu),         "btn_wii_menu.png"},
+    {offsetof(UIAssets, btn_start),            "btn_start.png"},
+    {offsetof(UIAssets, arrow_left),           "arrow_left.png"},
+    {offsetof(UIAssets, arrow_right),          "arrow_right.png"},
+    {offsetof(UIAssets, cursor_p1),            "cursor_p1_shadow.png"},
+    {offsetof(UIAssets, cursor_p1_grab),       "cursor_p1_grab.png"},
+    {offsetof(UIAssets, cursor_p1_hd),         "cursor_p1_hd.png"},
+
+    {offsetof(UIAssets, bg_wii_pinstripe),     "bg_wii_pinstripe.png"},
+    {offsetof(UIAssets, dock_bottom_bar),      "dock_bottom_bar.png"},
+    {offsetof(UIAssets, tile_frame_idle),      "tile_frame_idle.png"},
+    {offsetof(UIAssets, tile_frame_hover),     "tile_frame_hover.png"},
+    {offsetof(UIAssets, tile_empty_crt),       "tile_empty_crt.png"},
+    {offsetof(UIAssets, tile_empty[0]),        "tile_empty_0.png"},
+    {offsetof(UIAssets, tile_empty[1]),        "tile_empty_1.png"},
+    {offsetof(UIAssets, tile_empty[2]),        "tile_empty_2.png"},
+    {offsetof(UIAssets, tile_empty[3]),        "tile_empty_3.png"},
+    {offsetof(UIAssets, pill_white),           "pill_white.png"},
+    {offsetof(UIAssets, pill_blue),            "pill_blue.png"},
+    {offsetof(UIAssets, pill_hover),           "pill_hover.png"},
+    {offsetof(UIAssets, btn_sd_card),          "btn_sd_card.png"},
+    {offsetof(UIAssets, btn_sd_card_hover),    "btn_sd_card_hover.png"},
+    {offsetof(UIAssets, btn_home_pill),        "btn_home_pill.png"},
+    {offsetof(UIAssets, btn_home_pill_hover),  "btn_home_pill_hover.png"},
+    {offsetof(UIAssets, bubble_data_mgmt),     "bubble_data_mgmt.png"},
+    {offsetof(UIAssets, bubble_wii_settings),  "bubble_wii_settings.png"},
+    {offsetof(UIAssets, opt_data_mgmt),        "opt_data_mgmt.png"},
+    {offsetof(UIAssets, opt_wii_settings),     "opt_wii_settings.png"},
+    {offsetof(UIAssets, tooltip_pill),         "tooltip_pill.png"},
+    {offsetof(UIAssets, preview_tv_frame),     "preview_tv_frame.png"},
+    {offsetof(UIAssets, disc_spinner),         "disc_spinner.png"},
+    {offsetof(UIAssets, disc_gc_mini),         "disc_gc_mini.png"},
+    {offsetof(UIAssets, msg_board_bg),         "msg_board_bg.png"},
+    {offsetof(UIAssets, msg_memo_card),        "msg_memo_card.png"},
+    {offsetof(UIAssets, msg_envelope_card),    "msg_envelope_card.png"},
+    {offsetof(UIAssets, home_header),          "home_header.png"},
+    {offsetof(UIAssets, home_footer),          "home_footer.png"},
+    {offsetof(UIAssets, home_bg_scanlines),    "home_bg_scanlines.png"},
+    {offsetof(UIAssets, home_btn_close),       "home_btn_close.png"},
+    {offsetof(UIAssets, home_btn_close_hover), "home_btn_close_hover.png"},
+    {offsetof(UIAssets, home_btn_big),         "home_btn_big.png"},
+    {offsetof(UIAssets, home_btn_big_hover),   "home_btn_big_hover.png"},
+    {offsetof(UIAssets, home_wiimote),         "home_wiimote.png"},
+    {offsetof(UIAssets, home_bat_outline),     "home_bat_outline.png"},
+    {offsetof(UIAssets, home_bat_pip),         "home_bat_pip.png"},
+    {offsetof(UIAssets, battery_on),           "battery_on.png"},
+    {offsetof(UIAssets, battery_off),          "battery_off.png"},
+    {offsetof(UIAssets, warning_triangle),     "warning_triangle.png"},
+    {offsetof(UIAssets, panel_card),           "panel_card.png"},
+    {offsetof(UIAssets, settings_tile),        "settings_tile.png"},
+    {offsetof(UIAssets, settings_tile_hover),  "settings_tile_hover.png"},
+
+    {offsetof(UIAssets, clock_digits[0]),      "clock_0.png"},
+    {offsetof(UIAssets, clock_digits[1]),      "clock_1.png"},
+    {offsetof(UIAssets, clock_digits[2]),      "clock_2.png"},
+    {offsetof(UIAssets, clock_digits[3]),      "clock_3.png"},
+    {offsetof(UIAssets, clock_digits[4]),      "clock_4.png"},
+    {offsetof(UIAssets, clock_digits[5]),      "clock_5.png"},
+    {offsetof(UIAssets, clock_digits[6]),      "clock_6.png"},
+    {offsetof(UIAssets, clock_digits[7]),      "clock_7.png"},
+    {offsetof(UIAssets, clock_digits[8]),      "clock_8.png"},
+    {offsetof(UIAssets, clock_digits[9]),      "clock_9.png"},
+    {offsetof(UIAssets, clock_colon),          "clock_colon.png"},
+    {offsetof(UIAssets, clock_am),             "clock_am.png"},
+    {offsetof(UIAssets, clock_pm),             "clock_pm.png"},
+    {offsetof(UIAssets, mii_faces[0]),         "mii_face_0.png"},
+    {offsetof(UIAssets, mii_faces[1]),         "mii_face_1.png"},
+    {offsetof(UIAssets, mii_faces[2]),         "mii_face_2.png"},
+    {offsetof(UIAssets, hbc_wave),             "hbc_wave.png"},
+
+    {offsetof(UIAssets, banner_disc),          "banner_disc.png"},
+    {offsetof(UIAssets, banner_mii),           "banner_mii.png"},
+    {offsetof(UIAssets, banner_photo),         "banner_photo.png"},
+    {offsetof(UIAssets, banner_library),       "banner_library.png"},
+    {offsetof(UIAssets, banner_wiimote),       "banner_wiimote.png"},
+    {offsetof(UIAssets, banner_nand),          "banner_nand.png"}
+};
+
 void assets_load(SDL_Renderer *r, UIAssets *a) {
     memset(a, 0, sizeof(*a));
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "1");
-    a->btn_wii      = load_ui_asset(r, "btn_wii.png");
-    a->btn_mail     = load_ui_asset(r, "btn_mail.png");
-    a->btn_wii_menu = load_ui_asset(r, "btn_wii_menu.png");
-    a->btn_start    = load_ui_asset(r, "btn_start.png");
-    a->arrow_left   = load_ui_asset(r, "arrow_left.png");
-    a->arrow_right  = load_ui_asset(r, "arrow_right.png");
-    a->cursor_p1    = load_ui_asset(r, "cursor_p1_shadow.png");
-    a->cursor_p1_hd = load_ui_asset(r, "cursor_p1_hd.png");
+    size_t count = sizeof(k_asset_table) / sizeof(k_asset_table[0]);
+    for (size_t i = 0; i < count; i++) {
+        SDL_Texture **slot = (SDL_Texture **)((char *)a + k_asset_table[i].offset);
+        *slot = load_ui_asset(r, k_asset_table[i].filename);
+    }
 }
 
 void assets_free(UIAssets *a) {
-    if (a->btn_wii) SDL_DestroyTexture(a->btn_wii);
-    if (a->btn_mail) SDL_DestroyTexture(a->btn_mail);
-    if (a->btn_wii_menu) SDL_DestroyTexture(a->btn_wii_menu);
-    if (a->btn_start) SDL_DestroyTexture(a->btn_start);
-    if (a->arrow_left) SDL_DestroyTexture(a->arrow_left);
-    if (a->arrow_right) SDL_DestroyTexture(a->arrow_right);
-    if (a->cursor_p1) SDL_DestroyTexture(a->cursor_p1);
-    if (a->cursor_p1_hd) SDL_DestroyTexture(a->cursor_p1_hd);
+    size_t count = sizeof(k_asset_table) / sizeof(k_asset_table[0]);
+    for (size_t i = 0; i < count; i++) {
+        SDL_Texture **slot = (SDL_Texture **)((char *)a + k_asset_table[i].offset);
+        if (*slot) {
+            SDL_DestroyTexture(*slot);
+            *slot = NULL;
+        }
+    }
     memset(a, 0, sizeof(*a));
 }

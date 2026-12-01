@@ -1,5 +1,6 @@
 #include "state.h"
 #include <SDL.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -38,8 +39,11 @@ void state_init(AppState *app) {
     app->screen = SCREEN_HEALTH;
     app->prev_screen = SCREEN_GRID;
     app->current_page = 0;
-    app->selected_slot = 0;
+    app->prev_page = 0;
+    app->selected_slot = -1;
+    app->using_keyboard_focus = false;
     app->hover_id = -1;
+    app->tooltip_slot = -1;
     app->preview_channel = 0;
     app->settings_page = 0;
     app->settings_tab = -1;
@@ -57,10 +61,6 @@ void state_init(AppState *app) {
     app->pointer_x = 640.0f;
     app->pointer_y = 360.0f;
     app->prev_pointer_x = 640.0f;
-    for (int i = 0; i < 6; i++) {
-        app->pointer_trail_x[i] = 640.0f;
-        app->pointer_trail_y[i] = 360.0f;
-    }
     for (int i = 0; i < SLOTS_PER_PAGE; i++) {
         app->tile_scale[i] = 1.0f;
     }
@@ -68,7 +68,12 @@ void state_init(AppState *app) {
     app->btn_mail_scale = 1.0f;
     app->arrow_l_scale = 1.0f;
     app->arrow_r_scale = 1.0f;
+    app->preview_back_scale = 1.0f;
+    app->preview_start_scale = 1.0f;
+    app->opt_data_scale = 1.0f;
+    app->opt_set_scale = 1.0f;
     app->pointer_visible = true;
+    app->pointer_down = false;
     app->transition_alpha = 0.0f;
     app->sys.volume_pct = 75;
     snprintf(app->nand_path, sizeof(app->nand_path), "/var/lib/cafeos/nand");
@@ -327,35 +332,110 @@ static float lerp_f(float a, float b, float t) {
 }
 
 void state_step_animations(AppState *app, float dt) {
-    float k = dt * 14.0f;
-    if (k > 1.0f) k = 1.0f;
+    float k = 1.0f - expf(-16.0f * dt);
+    float kt = 1.0f - expf(-12.0f * dt);
 
-    /* Pointer velocity-driven tilt + motion trail */
-    float dx = app->pointer_x - app->prev_pointer_x;
+    /* Smooth velocity-damped Wii pointer tilt */
+    float vx = (app->pointer_x - app->prev_pointer_x) / fmaxf(dt, 0.008f);
     app->prev_pointer_x = app->pointer_x;
-    float target_tilt = dx * 0.7f;
-    if (target_tilt > 16.0f) target_tilt = 16.0f;
-    if (target_tilt < -16.0f) target_tilt = -16.0f;
-    app->pointer_tilt = lerp_f(app->pointer_tilt, target_tilt, k);
-
-    for (int i = 5; i > 0; i--) {
-        app->pointer_trail_x[i] = lerp_f(app->pointer_trail_x[i], app->pointer_trail_x[i - 1], 0.45f);
-        app->pointer_trail_y[i] = lerp_f(app->pointer_trail_y[i], app->pointer_trail_y[i - 1], 0.45f);
+    float target_tilt = vx * 0.012f;
+    if (target_tilt > 10.0f) target_tilt = 10.0f;
+    if (target_tilt < -10.0f) target_tilt = -10.0f;
+    app->pointer_tilt = lerp_f(app->pointer_tilt, target_tilt, kt);
+    if (fabsf(app->pointer_tilt) < 0.05f && fabsf(target_tilt) < 0.05f) {
+        app->pointer_tilt = 0.0f;
     }
-    app->pointer_trail_x[0] = app->pointer_x;
-    app->pointer_trail_y[0] = app->pointer_y;
 
+    /* Channel tile & dock spring scales */
+    int active_slot = -1;
     for (int i = 0; i < SLOTS_PER_PAGE; i++) {
-        float target = (app->screen == SCREEN_GRID && app->hover_id == i) ? 1.05f : 1.0f;
+        bool is_hov = (app->screen == SCREEN_GRID) &&
+                      (app->hover_id == i || (app->using_keyboard_focus && app->selected_slot == i));
+        if (is_hov) active_slot = i;
+        float target = is_hov ? 1.06f : 1.0f;
         app->tile_scale[i] = lerp_f(app->tile_scale[i], target, k);
     }
+
+    int idx = (active_slot >= 0) ? (app->current_page * SLOTS_PER_PAGE + active_slot) : -1;
+    bool show_tooltip = (active_slot >= 0 && idx >= 0 && app->channels[idx].type != CHAN_EMPTY &&
+                         app->screen == SCREEN_GRID && !app->zoom_opening && !app->zoom_closing);
+    if (show_tooltip) {
+        app->tooltip_slot = active_slot;
+        app->tooltip_alpha = lerp_f(app->tooltip_alpha, 1.0f, k);
+    } else {
+        app->tooltip_alpha = lerp_f(app->tooltip_alpha, 0.0f, k);
+        if (app->tooltip_alpha < 0.02f) {
+            app->tooltip_alpha = 0.0f;
+            app->tooltip_slot = -1;
+        }
+    }
+
     app->btn_wii_scale = lerp_f(app->btn_wii_scale, (app->hover_id == 100) ? 1.09f : 1.0f, k);
     app->btn_mail_scale = lerp_f(app->btn_mail_scale, (app->hover_id == 101) ? 1.09f : 1.0f, k);
     app->arrow_l_scale = lerp_f(app->arrow_l_scale, (app->hover_id == 103) ? 1.15f : 1.0f, k);
     app->arrow_r_scale = lerp_f(app->arrow_r_scale, (app->hover_id == 104) ? 1.15f : 1.0f, k);
+    app->preview_back_scale = lerp_f(app->preview_back_scale, (app->hover_id == 200) ? 1.06f : 1.0f, k);
+    app->preview_start_scale = lerp_f(app->preview_start_scale, (app->hover_id == 201) ? 1.06f : 1.0f, k);
+    app->opt_data_scale = lerp_f(app->opt_data_scale, (app->hover_id == 300) ? 1.055f : 1.0f, k);
+    app->opt_set_scale = lerp_f(app->opt_set_scale, (app->hover_id == 301) ? 1.055f : 1.0f, k);
+
+    /* Horizontal page slide */
+    if (fabsf(app->page_slide_x) > 0.5f) {
+        app->page_slide_x *= expf(-12.0f * dt);
+        if (fabsf(app->page_slide_x) <= 1.0f) {
+            app->page_slide_x = 0.0f;
+            app->prev_page = app->current_page;
+        }
+    } else {
+        app->page_slide_x = 0.0f;
+        app->prev_page = app->current_page;
+    }
+
+    /* Channel zoom-in / zoom-out */
+    if (app->screen == SCREEN_CHANNEL_PREVIEW) {
+        if (app->zoom_opening) {
+            app->zoom_progress += dt / 0.28f;
+            if (app->zoom_progress >= 1.0f) {
+                app->zoom_progress = 1.0f;
+                app->zoom_opening = false;
+            }
+        } else if (app->zoom_closing) {
+            app->zoom_progress -= dt / 0.24f;
+            if (app->zoom_progress <= 0.0f) {
+                app->zoom_progress = 0.0f;
+                app->zoom_closing = false;
+                app->screen = SCREEN_GRID;
+            }
+        } else {
+            app->zoom_progress = 1.0f;
+        }
+    } else {
+        app->zoom_progress = 0.0f;
+        app->zoom_opening = false;
+        app->zoom_closing = false;
+    }
+
+    /* HOME Menu slide-in/out overlay */
+    if (app->screen == SCREEN_HOME_MENU) {
+        if (app->home_closing) {
+            app->home_anim -= dt / 0.18f;
+            if (app->home_anim <= 0.0f) {
+                app->home_anim = 0.0f;
+                app->home_closing = false;
+                cafe_ipc_switch_fg(2);
+                app->screen = (app->prev_screen == SCREEN_HOME_MENU) ? SCREEN_GRID : app->prev_screen;
+            }
+        } else if (app->home_anim < 1.0f) {
+            app->home_anim += dt / 0.20f;
+            if (app->home_anim > 1.0f) app->home_anim = 1.0f;
+        }
+    } else {
+        app->home_anim = 0.0f;
+        app->home_closing = false;
+    }
 
     if (app->transition_alpha > 0.0f) {
-        app->transition_alpha -= dt * 4.0f;
+        app->transition_alpha -= dt * 4.5f;
         if (app->transition_alpha < 0.0f) app->transition_alpha = 0.0f;
     }
 }

@@ -4,6 +4,7 @@
 #include <SDL.h>
 
 typedef struct {
+    /* Existing 8 user-uploaded assets */
     SDL_Texture *btn_wii;
     SDL_Texture *btn_mail;
     SDL_Texture *btn_wii_menu;
@@ -11,7 +12,66 @@ typedef struct {
     SDL_Texture *arrow_left;
     SDL_Texture *arrow_right;
     SDL_Texture *cursor_p1;
+    SDL_Texture *cursor_p1_grab;
     SDL_Texture *cursor_p1_hd;
+
+    /* Frutiger Aero Wii Chrome assets */
+    SDL_Texture *bg_wii_pinstripe;
+    SDL_Texture *dock_bottom_bar;
+    SDL_Texture *tile_frame_idle;
+    SDL_Texture *tile_frame_hover;
+    SDL_Texture *tile_empty_crt;
+    SDL_Texture *tile_empty[4];
+    SDL_Texture *pill_white;
+    SDL_Texture *pill_blue;
+    SDL_Texture *pill_hover;
+    SDL_Texture *btn_sd_card;
+    SDL_Texture *btn_sd_card_hover;
+    SDL_Texture *btn_home_pill;
+    SDL_Texture *btn_home_pill_hover;
+    SDL_Texture *bubble_data_mgmt;
+    SDL_Texture *bubble_wii_settings;
+    SDL_Texture *opt_data_mgmt;
+    SDL_Texture *opt_wii_settings;
+    SDL_Texture *tooltip_pill;
+    SDL_Texture *preview_tv_frame;
+    SDL_Texture *disc_spinner;
+    SDL_Texture *disc_gc_mini;
+    SDL_Texture *msg_board_bg;
+    SDL_Texture *msg_memo_card;
+    SDL_Texture *msg_envelope_card;
+    SDL_Texture *home_header;
+    SDL_Texture *home_footer;
+    SDL_Texture *home_bg_scanlines;
+    SDL_Texture *home_btn_close;
+    SDL_Texture *home_btn_close_hover;
+    SDL_Texture *home_btn_big;
+    SDL_Texture *home_btn_big_hover;
+    SDL_Texture *home_wiimote;
+    SDL_Texture *home_bat_outline;
+    SDL_Texture *home_bat_pip;
+    SDL_Texture *battery_on;
+    SDL_Texture *battery_off;
+    SDL_Texture *warning_triangle;
+    SDL_Texture *panel_card;
+    SDL_Texture *settings_tile;
+    SDL_Texture *settings_tile_hover;
+
+    /* Real Wii 7-segment clock & live banner sprites */
+    SDL_Texture *clock_digits[10];
+    SDL_Texture *clock_colon;
+    SDL_Texture *clock_am;
+    SDL_Texture *clock_pm;
+    SDL_Texture *mii_faces[3];
+    SDL_Texture *hbc_wave;
+
+    /* Channel Banners (768x396) */
+    SDL_Texture *banner_disc;
+    SDL_Texture *banner_mii;
+    SDL_Texture *banner_photo;
+    SDL_Texture *banner_library;
+    SDL_Texture *banner_wiimote;
+    SDL_Texture *banner_nand;
 } UIAssets;
 
 void assets_load(SDL_Renderer *r, UIAssets *a);

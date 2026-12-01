@@ -7,10 +7,26 @@
 #include <stdlib.h>
 #include <string.h>
 
+static void begin_channel_zoom(AppState *app, int slot, int idx) {
+    int col = slot % 4;
+    int row = slot / 4;
+    app->zoom_slot = slot;
+    app->zoom_origin_x = (float)(104 + col * (248 + 26));
+    app->zoom_origin_y = (float)(42 + row * (128 + 20));
+    app->zoom_origin_w = 248.0f;
+    app->zoom_origin_h = 128.0f;
+    app->zoom_progress = 0.01f;
+    app->zoom_opening = true;
+    app->zoom_closing = false;
+    app->preview_channel = idx;
+    app->screen = SCREEN_CHANNEL_PREVIEW;
+}
+
 static void handle_key(AppState *app, SDL_Keycode sym) {
     if (app->screen == SCREEN_HEALTH) {
         if (sym == SDLK_RETURN || sym == SDLK_SPACE || sym == SDLK_a) {
             audio_play_sfx(SFX_BOOT);
+            app->transition_alpha = 0.85f;
             cafe_ipc_switch_fg(2);
             app->screen = SCREEN_GRID;
         }
@@ -20,11 +36,12 @@ static void handle_key(AppState *app, SDL_Keycode sym) {
     if (sym == SDLK_h || sym == SDLK_HOME || sym == SDLK_F1) {
         if (app->screen == SCREEN_HOME_MENU) {
             audio_play_sfx(SFX_BACK);
-            cafe_ipc_switch_fg(2);
-            app->screen = (app->prev_screen == SCREEN_HOME_MENU) ? SCREEN_GRID : app->prev_screen;
+            app->home_closing = true;
         } else {
             audio_play_sfx(SFX_SELECT);
             app->prev_screen = app->screen;
+            app->home_anim = 0.01f;
+            app->home_closing = false;
             cafe_ipc_switch_fg(5);
             cafe_ipc_refresh(&app->cafe_ipc);
             app->screen = SCREEN_HOME_MENU;
@@ -35,8 +52,11 @@ static void handle_key(AppState *app, SDL_Keycode sym) {
     if (sym == SDLK_ESCAPE || sym == SDLK_BACKSPACE) {
         if (app->screen == SCREEN_HOME_MENU) {
             audio_play_sfx(SFX_BACK);
-            cafe_ipc_switch_fg(2);
-            app->screen = (app->prev_screen == SCREEN_HOME_MENU) ? SCREEN_GRID : app->prev_screen;
+            app->home_closing = true;
+        } else if (app->screen == SCREEN_CHANNEL_PREVIEW) {
+            audio_play_sfx(SFX_BACK);
+            app->zoom_opening = false;
+            app->zoom_closing = true;
         } else if (app->screen == SCREEN_SETTINGS && app->settings_tab >= 0) {
             audio_play_sfx(SFX_BACK);
             app->settings_tab = -1;
@@ -54,45 +74,61 @@ static void handle_key(AppState *app, SDL_Keycode sym) {
     if (app->screen == SCREEN_GRID) {
         if (sym == SDLK_w) {
             audio_play_sfx(SFX_SELECT);
-            app->transition_alpha = 0.7f;
+            app->transition_alpha = 0.5f;
             app->screen = SCREEN_WII_OPTIONS;
             return;
         }
         if (sym == SDLK_m) {
             audio_play_sfx(SFX_SELECT);
-            app->transition_alpha = 0.7f;
+            app->transition_alpha = 0.5f;
             sys_refresh_status(app);
             app->screen = SCREEN_MESSAGES;
             return;
         }
         if (sym == SDLK_RIGHT) {
-            if ((app->selected_slot % 4) == 3 && app->current_page < MAX_PAGES - 1) {
+            app->using_keyboard_focus = true;
+            if (app->selected_slot < 0) app->selected_slot = 0;
+            else if ((app->selected_slot % 4) == 3 && app->current_page < MAX_PAGES - 1) {
+                app->prev_page = app->current_page;
                 app->current_page++;
+                app->page_slide_x = (float)LOGICAL_W;
                 app->selected_slot -= 3;
+                audio_play_sfx(SFX_PAGE_FLIP);
+                return;
             } else if ((app->selected_slot % 4) < 3) {
                 app->selected_slot++;
             }
             audio_play_sfx(SFX_HOVER);
         } else if (sym == SDLK_LEFT) {
-            if ((app->selected_slot % 4) == 0 && app->current_page > 0) {
+            app->using_keyboard_focus = true;
+            if (app->selected_slot < 0) app->selected_slot = 0;
+            else if ((app->selected_slot % 4) == 0 && app->current_page > 0) {
+                app->prev_page = app->current_page;
                 app->current_page--;
+                app->page_slide_x = -(float)LOGICAL_W;
                 app->selected_slot += 3;
+                audio_play_sfx(SFX_PAGE_FLIP);
+                return;
             } else if ((app->selected_slot % 4) > 0) {
                 app->selected_slot--;
             }
             audio_play_sfx(SFX_HOVER);
-        } else if (sym == SDLK_DOWN && app->selected_slot < 8) {
-            app->selected_slot += 4;
+        } else if (sym == SDLK_DOWN) {
+            app->using_keyboard_focus = true;
+            if (app->selected_slot < 0) app->selected_slot = 0;
+            else if (app->selected_slot < 8) app->selected_slot += 4;
             audio_play_sfx(SFX_HOVER);
-        } else if (sym == SDLK_UP && app->selected_slot >= 4) {
-            app->selected_slot -= 4;
+        } else if (sym == SDLK_UP) {
+            app->using_keyboard_focus = true;
+            if (app->selected_slot < 0) app->selected_slot = 0;
+            else if (app->selected_slot >= 4) app->selected_slot -= 4;
             audio_play_sfx(SFX_HOVER);
         } else if (sym == SDLK_RETURN || sym == SDLK_SPACE) {
-            int idx = app->current_page * SLOTS_PER_PAGE + app->selected_slot;
+            int slot = (app->selected_slot >= 0) ? app->selected_slot : 0;
+            int idx = app->current_page * SLOTS_PER_PAGE + slot;
             if (app->channels[idx].type != CHAN_EMPTY) {
                 audio_play_sfx(SFX_ZOOM);
-                app->preview_channel = idx;
-                app->screen = SCREEN_CHANNEL_PREVIEW;
+                begin_channel_zoom(app, slot, idx);
             }
         }
     } else if (app->screen == SCREEN_CHANNEL_PREVIEW) {
@@ -198,25 +234,50 @@ int main(int argc, char **argv) {
 
     Uint32 last_ticks = SDL_GetTicks();
     while (!app.should_quit) {
+        Uint32 frame_start = SDL_GetTicks();
+        bool pointer_moved = false;
         SDL_Event ev;
         while (SDL_PollEvent(&ev)) {
             switch (ev.type) {
                 case SDL_QUIT:
                     app.should_quit = true;
                     break;
-                case SDL_MOUSEMOTION:
-                    app.pointer_x = (float)ev.motion.x;
-                    app.pointer_y = (float)ev.motion.y;
-                    app.pointer_visible = true;
-                    ui_handle_hover(&app, ev.motion.x, ev.motion.y);
+                case SDL_WINDOWEVENT:
+                    if (ev.window.event == SDL_WINDOWEVENT_ENTER ||
+                        ev.window.event == SDL_WINDOWEVENT_FOCUS_GAINED) {
+                        SDL_ShowCursor(SDL_DISABLE);
+                    }
                     break;
+                case SDL_MOUSEMOTION: {
+                    float nx = (float)ev.motion.x;
+                    float ny = (float)ev.motion.y;
+                    if (nx < 0.0f) nx = 0.0f;
+                    if (nx > (float)(LOGICAL_W - 1)) nx = (float)(LOGICAL_W - 1);
+                    if (ny < 0.0f) ny = 0.0f;
+                    if (ny > (float)(LOGICAL_H - 1)) ny = (float)(LOGICAL_H - 1);
+                    app.pointer_x = nx;
+                    app.pointer_y = ny;
+                    app.pointer_visible = true;
+                    app.using_keyboard_focus = false;
+                    pointer_moved = true;
+                    break;
+                }
                 case SDL_MOUSEBUTTONDOWN:
+                    app.using_keyboard_focus = false;
                     if (ev.button.button == SDL_BUTTON_LEFT) {
+                        app.pointer_down = true;
                         app.pointer_x = (float)ev.button.x;
                         app.pointer_y = (float)ev.button.y;
                         ui_handle_click(&app, ev.button.x, ev.button.y);
                     } else if (ev.button.button == SDL_BUTTON_RIGHT) {
                         handle_key(&app, SDLK_ESCAPE);
+                    } else if (ev.button.button == SDL_BUTTON_MIDDLE) {
+                        handle_key(&app, SDLK_h);
+                    }
+                    break;
+                case SDL_MOUSEBUTTONUP:
+                    if (ev.button.button == SDL_BUTTON_LEFT) {
+                        app.pointer_down = false;
                     }
                     break;
                 case SDL_KEYDOWN:
@@ -229,6 +290,7 @@ int main(int argc, char **argv) {
                     break;
                 case SDL_CONTROLLERBUTTONDOWN:
                     if (ev.cbutton.button == SDL_CONTROLLER_BUTTON_A) {
+                        app.pointer_down = true;
                         if (app.screen == SCREEN_HEALTH) handle_key(&app, SDLK_RETURN);
                         else ui_handle_click(&app, (int)app.pointer_x, (int)app.pointer_y);
                     } else if (ev.cbutton.button == SDL_CONTROLLER_BUTTON_B) {
@@ -245,32 +307,47 @@ int main(int argc, char **argv) {
                         handle_key(&app, SDLK_DOWN);
                     }
                     break;
+                case SDL_CONTROLLERBUTTONUP:
+                    if (ev.cbutton.button == SDL_CONTROLLER_BUTTON_A) {
+                        app.pointer_down = false;
+                    }
+                    break;
             }
         }
 
         /* Analog stick virtual pointer movement */
         Uint32 now = SDL_GetTicks();
         float dt = (float)(now - last_ticks) / 1000.0f;
-        if (dt > 0.1f) dt = 0.1f;
+        if (dt > 0.05f) dt = 0.05f;
+        if (dt < 0.001f) dt = 0.001f;
         last_ticks = now;
 
         if (pad) {
             Sint16 ax = SDL_GameControllerGetAxis(pad, SDL_CONTROLLER_AXIS_LEFTX);
             Sint16 ay = SDL_GameControllerGetAxis(pad, SDL_CONTROLLER_AXIS_LEFTY);
             if (abs(ax) > 6000 || abs(ay) > 6000) {
-                app.pointer_x += ((float)ax / 32768.0f) * 580.0f * dt;
-                app.pointer_y += ((float)ay / 32768.0f) * 580.0f * dt;
+                app.pointer_x += ((float)ax / 32768.0f) * 620.0f * dt;
+                app.pointer_y += ((float)ay / 32768.0f) * 620.0f * dt;
                 if (app.pointer_x < 0) app.pointer_x = 0;
                 if (app.pointer_x > LOGICAL_W - 1) app.pointer_x = LOGICAL_W - 1;
                 if (app.pointer_y < 0) app.pointer_y = 0;
                 if (app.pointer_y > LOGICAL_H - 1) app.pointer_y = LOGICAL_H - 1;
-                ui_handle_hover(&app, (int)app.pointer_x, (int)app.pointer_y);
+                app.using_keyboard_focus = false;
+                pointer_moved = true;
             }
+        }
+
+        if (pointer_moved) {
+            ui_handle_hover(&app, (int)app.pointer_x, (int)app.pointer_y);
         }
 
         state_step_animations(&app, dt);
         ui_render(ui, &app, now);
-        SDL_Delay(16);
+
+        Uint32 elapsed = SDL_GetTicks() - frame_start;
+        if (elapsed < 16) {
+            SDL_Delay(16 - elapsed);
+        }
     }
 
     if (pad) SDL_GameControllerClose(pad);
