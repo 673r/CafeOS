@@ -1,0 +1,226 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=scripts/env.sh
+source "$SCRIPT_DIR/env.sh"
+
+ARCH="${ARCH:-arm64}"
+OUT_DIR="$CAFEOS_ROOT/build/out/$ARCH"
+HEADLESS_VERIFY=0
+UEFI_MODE=0
+
+for arg in "$@"; do
+    case "$arg" in
+        --headless-verify) HEADLESS_VERIFY=1 ;;
+        --uefi) UEFI_MODE=1 ;;
+        *)
+            echo "Unknown option: $arg" >&2
+            echo "Usage: $0 [--headless-verify] [--uefi]" >&2
+            exit 2
+            ;;
+    esac
+done
+
+if [ ! -d "$OUT_DIR" ]; then
+    echo "Missing build output in $OUT_DIR. Run ./scripts/build-os.sh first." >&2
+    exit 1
+fi
+
+run_qmp_verify() {
+    local qmp_sock="$1"
+    local serial_log="$2"
+    local boot_ppm="$OUT_DIR/verify-boot.ppm"
+    local menu_ppm="$OUT_DIR/verify-menu.ppm"
+    local preview_ppm="$OUT_DIR/verify-preview.ppm"
+    local options_ppm="$OUT_DIR/verify-options.ppm"
+    local home_ppm="$OUT_DIR/verify-home.ppm"
+
+    echo "[CafeOS Verify] Waiting for CAFEOS_SHELL_READY on serial log..."
+    local deadline=$((SECONDS + 75))
+    while [ $SECONDS -lt $deadline ]; do
+        if grep -q "CAFEOS_SHELL_READY" "$serial_log" 2>/dev/null; then
+            echo "[CafeOS Verify] CAFEOS_SHELL_READY detected!"
+            break
+        fi
+        sleep 1
+    done
+
+    if ! grep -q "CAFEOS_SHELL_READY" "$serial_log" 2>/dev/null; then
+        echo "[CafeOS Verify] ERROR: Timed out waiting for CAFEOS_SHELL_READY" >&2
+        tail -n 60 "$serial_log" >&2 || true
+        return 1
+    fi
+
+    sleep 2
+    python3 - "$qmp_sock" "$boot_ppm" "$menu_ppm" "$preview_ppm" "$options_ppm" "$home_ppm" <<'PYEOF'
+import json, socket, sys, time
+
+sock_path, boot_ppm, menu_ppm, preview_ppm, options_ppm, home_ppm = sys.argv[1:7]
+
+s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+s.settimeout(10)
+s.connect(sock_path)
+
+def recv_msg():
+    buf = b""
+    while True:
+        chunk = s.recv(4096)
+        if not chunk:
+            break
+        buf += chunk
+        if b"\n" in buf:
+            lines = buf.splitlines()
+            for line in lines:
+                line = line.strip()
+                if not line:
+                    continue
+                obj = json.loads(line.decode("utf-8"))
+                if "return" in obj or "error" in obj or "QMP" in obj:
+                    return obj
+    return {}
+
+def cmd(execute, arguments=None):
+    payload = {"execute": execute}
+    if arguments is not None:
+        payload["arguments"] = arguments
+    s.sendall((json.dumps(payload) + "\r\n").encode("utf-8"))
+    return recv_msg()
+
+hello = recv_msg()
+cmd("qmp_capabilities")
+cmd("screendump", {"filename": boot_ppm})
+time.sleep(0.5)
+cmd("send-key", {"keys": [{"type": "qcode", "data": "ret"}]})
+time.sleep(1.3)
+cmd("screendump", {"filename": menu_ppm})
+time.sleep(0.4)
+cmd("send-key", {"keys": [{"type": "qcode", "data": "ret"}]})
+time.sleep(1.0)
+cmd("screendump", {"filename": preview_ppm})
+time.sleep(0.4)
+cmd("send-key", {"keys": [{"type": "qcode", "data": "esc"}]})
+time.sleep(0.8)
+cmd("send-key", {"keys": [{"type": "qcode", "data": "w"}]})
+time.sleep(1.0)
+cmd("screendump", {"filename": options_ppm})
+time.sleep(0.4)
+cmd("send-key", {"keys": [{"type": "qcode", "data": "h"}]})
+time.sleep(1.0)
+cmd("screendump", {"filename": home_ppm})
+time.sleep(0.3)
+cmd("quit")
+s.close()
+PYEOF
+
+    if command -v sips >/dev/null 2>&1; then
+        for f in verify-boot verify-menu verify-preview verify-options verify-home; do
+            sips -s format png "$OUT_DIR/${f}.ppm" --out "$OUT_DIR/${f}.png" >/dev/null 2>&1 || true
+        done
+    fi
+    echo "[CafeOS Verify] Screenshots saved in $OUT_DIR"
+    ls -lh "$OUT_DIR"/verify-*
+}
+
+if [ "$ARCH" = "arm64" ]; then
+    QEMU_BIN="qemu-system-aarch64"
+    VMLINUZ="$OUT_DIR/vmlinuz"
+    INITRD="$OUT_DIR/initrd.img"
+    ROOTFS="$OUT_DIR/rootfs.ext4"
+    DISK_IMG="$OUT_DIR/cafeos-arm64.img"
+
+    if [ "$HEADLESS_VERIFY" -eq 1 ]; then
+        QMP_SOCK="$CAFEOS_TOOLING/tmp/cafeos-qmp.sock"
+        SERIAL_LOG="$OUT_DIR/verify-serial.log"
+        rm -f "$QMP_SOCK" "$SERIAL_LOG" "$OUT_DIR"/verify-*.ppm "$OUT_DIR"/verify-*.png
+
+        "$QEMU_BIN" \
+            -machine virt,highmem=on \
+            -accel hvf \
+            -cpu host \
+            -m 2048 \
+            -smp 4 \
+            -kernel "$VMLINUZ" \
+            -initrd "$INITRD" \
+            -append "root=LABEL=CAFEOS_ROOT rw loglevel=4 vt.global_cursor_default=0 console=ttyAMA0 systemd.journald.forward_to_console=1" \
+            -drive "file=$ROOTFS,if=virtio,format=raw" \
+            -device virtio-gpu-pci,xres=1280,yres=720 \
+            -display none \
+            -device qemu-xhci \
+            -device usb-kbd \
+            -device usb-tablet \
+            -audiodev none,id=snd0 \
+            -device virtio-sound-pci,audiodev=snd0 \
+            -netdev user,id=net0 \
+            -device virtio-net-pci,netdev=net0 \
+            -serial "file:$SERIAL_LOG" \
+            -qmp "unix:$QMP_SOCK,server=on,wait=off" \
+            -no-reboot &
+        QEMU_PID=$!
+
+        if ! run_qmp_verify "$QMP_SOCK" "$SERIAL_LOG"; then
+            kill "$QEMU_PID" >/dev/null 2>&1 || true
+            wait "$QEMU_PID" >/dev/null 2>&1 || true
+            exit 1
+        fi
+        wait "$QEMU_PID" >/dev/null 2>&1 || true
+        exit 0
+    fi
+
+    if [ "$UEFI_MODE" -eq 1 ]; then
+        exec "$QEMU_BIN" \
+            -machine virt,highmem=on \
+            -accel hvf \
+            -cpu host \
+            -m 2048 \
+            -smp 4 \
+            -bios /opt/homebrew/share/qemu/edk2-aarch64-code.fd \
+            -drive "file=$DISK_IMG,if=virtio,format=raw" \
+            -device virtio-gpu-pci,xres=1280,yres=720 \
+            -display cocoa \
+            -device qemu-xhci \
+            -device usb-kbd \
+            -device usb-tablet \
+            -audiodev coreaudio,id=snd0 \
+            -device virtio-sound-pci,audiodev=snd0 \
+            -netdev user,id=net0 \
+            -device virtio-net-pci,netdev=net0
+    else
+        exec "$QEMU_BIN" \
+            -machine virt,highmem=on \
+            -accel hvf \
+            -cpu host \
+            -m 2048 \
+            -smp 4 \
+            -kernel "$VMLINUZ" \
+            -initrd "$INITRD" \
+            -append "root=LABEL=CAFEOS_ROOT rw quiet loglevel=3 vt.global_cursor_default=0 console=ttyAMA0" \
+            -drive "file=$ROOTFS,if=virtio,format=raw" \
+            -device virtio-gpu-pci,xres=1280,yres=720 \
+            -display cocoa \
+            -device qemu-xhci \
+            -device usb-kbd \
+            -device usb-tablet \
+            -audiodev coreaudio,id=snd0 \
+            -device virtio-sound-pci,audiodev=snd0 \
+            -netdev user,id=net0 \
+            -device virtio-net-pci,netdev=net0
+    fi
+else
+    DISK_IMG="$OUT_DIR/cafeos-amd64.img"
+    exec qemu-system-x86_64 \
+        -machine q35 \
+        -m 2048 \
+        -smp 4 \
+        -bios /opt/homebrew/share/qemu/edk2-x86_64-code.fd \
+        -drive "file=$DISK_IMG,if=virtio,format=raw" \
+        -device virtio-gpu-pci,xres=1280,yres=720 \
+        -display cocoa \
+        -device qemu-xhci \
+        -device usb-kbd \
+        -device usb-tablet \
+        -audiodev coreaudio,id=snd0 \
+        -device virtio-sound-pci,audiodev=snd0 \
+        -netdev user,id=net0 \
+        -device virtio-net-pci,netdev=net0
+fi

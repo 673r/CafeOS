@@ -1,38 +1,8 @@
-# Build outputs
-buildroot/output/
-buildroot/dl/
-.docker-volumes/
-*.o
-*.a
-*.so
+.tooling/
+build/
 *.img
-*.tar.gz
-
-# Docker volumes
-.docker-data/
-
-# IDE
-.vscode/
-.idea/
-*.swp
-*.swo
-*~
-
-# Python
-__pycache__/
-*.pyc
-*.pyo
-*.egg-info/
-venv/
-.env
-
-# Qt
-*.pro.user
-*.autosave
-moc_*.cpp
-ui_*.h
-qrc_*.cpp
-
-# macOS
+*.qcow2
+*.ppm
+*.png
+shell/build/
 .DS_Store
-._*

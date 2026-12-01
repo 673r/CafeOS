@@ -1,0 +1,23 @@
+[Unit]
+Description=CafeOS Wii System Menu Shell (Cage Wayland Kiosk)
+After=systemd-user-sessions.service dbus.service seatd.service cafe-iosd.service NetworkManager.service bluetooth.service
+Wants=cafe-iosd.service
+Conflicts=getty@tty1.service
+
+[Service]
+User=cafeos
+Group=cafeos
+PAMName=login
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+TTYVTDisallocate=yes
+StandardInput=tty
+StandardOutput=journal
+StandardError=journal
+ExecStart=/usr/local/bin/cafeos-session.sh
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

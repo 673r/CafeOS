@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+TARGET_ARCH="${TARGET_ARCH:-$(dpkg --print-architecture)}"
+WORKSPACE="/workspace"
+ROOTFS_IMG="$WORKSPACE/build/out/$TARGET_ARCH/rootfs.ext4"
+
+if [ ! -f "$ROOTFS_IMG" ]; then
+    echo "[CafeOS Sync] ERROR: $ROOTFS_IMG not found. Run full build-os.sh first." >&2
+    exit 1
+fi
+
+echo "[CafeOS Sync] Compiling cafeos-shell and cafe-iosd..."
+make -C "$WORKSPACE/shell" clean all
+make -C "$WORKSPACE/services/cafe-iosd" clean all
+
+echo "[CafeOS Sync] Replaying/checking ext4 journal before injection..."
+e2fsck -fy "$ROOTFS_IMG" || true
+
+echo "[CafeOS Sync] Injecting binaries and CafeOS services into $ROOTFS_IMG via debugfs..."
+debugfs -w "$ROOTFS_IMG" <<EOF
+rm /usr/bin/cafeos-shell
+write $WORKSPACE/shell/build/cafeos-shell /usr/bin/cafeos-shell
+set_inode_field /usr/bin/cafeos-shell mode 0100755
+
+rm /usr/bin/cafe-iosd
+write $WORKSPACE/services/cafe-iosd/build/cafe-iosd /usr/bin/cafe-iosd
+set_inode_field /usr/bin/cafe-iosd mode 0100755
+
+rm /etc/systemd/system/cafe-iosd.service
+write $WORKSPACE/os/rootfs-overlay/etc/systemd/system/cafe-iosd.service /etc/systemd/system/cafe-iosd.service
+set_inode_field /etc/systemd/system/cafe-iosd.service mode 0100644
+
+rm /etc/systemd/system/multi-user.target.wants/cafe-iosd.service
+symlink /etc/systemd/system/multi-user.target.wants/cafe-iosd.service /etc/systemd/system/cafe-iosd.service
+
+rm /etc/systemd/system/cafeos-shell.service
+write $WORKSPACE/os/rootfs-overlay/etc/systemd/system/cafeos-shell.service /etc/systemd/system/cafeos-shell.service
+set_inode_field /etc/systemd/system/cafeos-shell.service mode 0100644
+
+rm /usr/local/bin/cafeos-session.sh
+write $WORKSPACE/os/rootfs-overlay/usr/local/bin/cafeos-session.sh /usr/local/bin/cafeos-session.sh
+set_inode_field /usr/local/bin/cafeos-session.sh mode 0100755
+
+rm /usr/local/bin/cafeos-sysctl.sh
+write $WORKSPACE/os/rootfs-overlay/usr/local/bin/cafeos-sysctl.sh /usr/local/bin/cafeos-sysctl.sh
+set_inode_field /usr/local/bin/cafeos-sysctl.sh mode 0100755
+
+mkdir /usr/share/cafeos
+mkdir /usr/share/cafeos/ui
+EOF
+
+for png in "$WORKSPACE"/shell/assets/ui/*.png; do
+    fname="$(basename "$png")"
+    debugfs -w "$ROOTFS_IMG" <<EOF
+rm /usr/share/cafeos/ui/$fname
+write $png /usr/share/cafeos/ui/$fname
+set_inode_field /usr/share/cafeos/ui/$fname mode 0100644
+EOF
+done
+
+echo "[CafeOS Sync] Verifying injected files in $ROOTFS_IMG..."
+debugfs "$ROOTFS_IMG" -R "stat /usr/bin/cafe-iosd" | grep -E 'Type:|Mode:'
+debugfs "$ROOTFS_IMG" -R "stat /usr/bin/cafeos-shell" | grep -E 'Type:|Mode:'
+echo "[CafeOS Sync] Injection complete!"

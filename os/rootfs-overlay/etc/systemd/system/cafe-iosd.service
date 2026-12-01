@@ -1,0 +1,13 @@
+[Unit]
+Description=CAFE-IOS Master Control Process (/run/cafeos/dev/mcp)
+After=local-fs.target
+Before=cafeos-shell.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/cafe-iosd
+Restart=always
+RestartSec=1
+
+[Install]
+WantedBy=multi-user.target

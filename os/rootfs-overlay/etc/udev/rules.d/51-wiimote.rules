@@ -1,0 +1,10 @@
+# Nintendo Wii Remote / Balance Board / MotionPlus
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="057e", ATTRS{idProduct}=="0306", MODE="0660", GROUP="plugdev", TAG+="uaccess"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="057e", ATTRS{idProduct}=="0330", MODE="0660", GROUP="plugdev", TAG+="uaccess"
+
+# Nintendo Wii U / Switch GameCube Controller USB Adapter
+SUBSYSTEM=="usb", ATTRS{idVendor}=="057e", ATTRS{idProduct}=="0337", MODE="0660", GROUP="plugdev", TAG+="uaccess"
+
+# DolphinBar / Mayflash USB Sensor Bar modes
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="057e", MODE="0660", GROUP="plugdev", TAG+="uaccess"
+SUBSYSTEM=="usb", ATTRS{idVendor}=="0079", ATTRS{idProduct}=="1802", MODE="0660", GROUP="plugdev", TAG+="uaccess"
