@@ -30,11 +30,13 @@ case "$cmd" in
         fi
         ;;
     bt-status)
-        if command -v bluetoothctl >/dev/null 2>&1; then
-            if timeout 2 bluetoothctl show </dev/null 2>/dev/null | grep -q "Powered: yes"; then
+        if [ -z "$(ls -A /sys/class/bluetooth 2>/dev/null)" ]; then
+            echo "No Bluetooth adapter (QEMU / Wired Mode)"
+        elif command -v bluetoothctl >/dev/null 2>&1; then
+            if timeout 1 bluetoothctl show </dev/null 2>/dev/null | grep -q "Powered: yes"; then
                 echo "Bluetooth Ready (Powered ON)"
             else
-                echo "No active Bluetooth controller"
+                echo "Bluetooth Adapter Standby"
             fi
         fi
         ;;

@@ -33,6 +33,11 @@ typedef struct {
     SDL_Texture *bubble_wii_settings;
     SDL_Texture *opt_data_mgmt;
     SDL_Texture *opt_wii_settings;
+    SDL_Texture *dm_card_channels;
+    SDL_Texture *dm_card_savedata;
+    SDL_Texture *dm_card_nand;
+    SDL_Texture *wii_dialog_box;
+    SDL_Texture *wii_toast_box;
     SDL_Texture *tooltip_pill;
     SDL_Texture *preview_tv_frame;
     SDL_Texture *disc_spinner;
@@ -50,12 +55,30 @@ typedef struct {
     SDL_Texture *home_wiimote;
     SDL_Texture *home_bat_outline;
     SDL_Texture *home_bat_pip;
+    SDL_Texture *home_pbar_bg;
+    SDL_Texture *home_p1;
+    SDL_Texture *home_p2;
+    SDL_Texture *home_p3;
+    SDL_Texture *home_p4;
     SDL_Texture *battery_on;
     SDL_Texture *battery_off;
     SDL_Texture *warning_triangle;
     SDL_Texture *panel_card;
     SDL_Texture *settings_tile;
     SDL_Texture *settings_tile_hover;
+    SDL_Texture *settings_bar_idle;
+    SDL_Texture *settings_bar_hover;
+    SDL_Texture *settings_hdr_tab;
+    SDL_Texture *settings_dark_hdr;
+    SDL_Texture *settings_dark_ftr;
+    SDL_Texture *wii_header_bar;
+    SDL_Texture *wii_footer_bar;
+    SDL_Texture *btn_plus;
+    SDL_Texture *btn_minus;
+    SDL_Texture *msg_btn_wii;
+    SDL_Texture *msg_btn_cal;
+    SDL_Texture *msg_btn_memo;
+    SDL_Texture *msg_pin_red;
 
     /* Real Wii 7-segment clock & live banner sprites */
     SDL_Texture *clock_digits[10];

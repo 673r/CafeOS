@@ -63,6 +63,12 @@ static void handle_key(AppState *app, SDL_Keycode sym) {
         } else if (app->screen == SCREEN_SETTINGS || app->screen == SCREEN_DATA_MGMT) {
             audio_play_sfx(SFX_BACK);
             app->screen = SCREEN_WII_OPTIONS;
+        } else if (app->game_running && app->game_paused && app->screen != SCREEN_HOME_MENU) {
+            audio_play_sfx(SFX_BACK);
+            app->prev_screen = SCREEN_GRID;
+            app->screen = SCREEN_HOME_MENU;
+            app->home_anim = 1.0f;
+            app->home_closing = false;
         } else if (app->screen != SCREEN_GRID) {
             audio_play_sfx(SFX_BACK);
             cafe_ipc_switch_fg(2);
@@ -195,6 +201,7 @@ int main(int argc, char **argv) {
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
     SDL_RenderSetLogicalSize(renderer, LOGICAL_W, LOGICAL_H);
     SDL_ShowCursor(SDL_DISABLE);
+    sys_set_window(win);
     fprintf(stderr, "CAFEOS_SHELL_STAGE: renderer_ok\n"); fflush(stderr);
 
     UIContext *ui = ui_init(renderer);
@@ -234,6 +241,11 @@ int main(int argc, char **argv) {
 
     Uint32 last_ticks = SDL_GetTicks();
     while (!app.should_quit) {
+        if (app.game_running && !app.game_paused) {
+            sys_game_poll(&app);
+            last_ticks = SDL_GetTicks();
+            continue;
+        }
         Uint32 frame_start = SDL_GetTicks();
         bool pointer_moved = false;
         SDL_Event ev;
@@ -342,6 +354,11 @@ int main(int argc, char **argv) {
         }
 
         state_step_animations(&app, dt);
+        if (app.game_want_resume) {
+            app.game_want_resume = false;
+            sys_game_resume(&app);
+            continue;
+        }
         ui_render(ui, &app, now);
 
         Uint32 elapsed = SDL_GetTicks() - frame_start;
@@ -350,6 +367,9 @@ int main(int argc, char **argv) {
         }
     }
 
+    if (app.game_running) {
+        sys_game_stop(&app);
+    }
     if (pad) SDL_GameControllerClose(pad);
     audio_shutdown();
     ui_shutdown(ui);

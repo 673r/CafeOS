@@ -156,7 +156,9 @@ typedef struct {
     float preview_start_scale;
     float opt_data_scale;
     float opt_set_scale;
+    float dm_scale[3];
     float transition_alpha;
+    float toast_anim;
 
     /* Wii Channel Zoom-In/Out transition */
     float zoom_progress;
@@ -185,6 +187,12 @@ typedef struct {
 
     /* Runtime flags */
     bool should_quit;
+    bool game_running;
+    bool game_paused;
+    bool game_want_resume;
+    char active_game_mode[16];
+    char active_game_target[512];
+    char active_game_title[128];
     char data_dir[256];
 } AppState;
 

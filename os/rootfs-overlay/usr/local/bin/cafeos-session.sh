@@ -6,7 +6,7 @@ mkdir -p "$XDG_RUNTIME_DIR"
 chmod 0700 "$XDG_RUNTIME_DIR"
 
 export SDL_VIDEODRIVER=wayland
-export QT_QPA_PLATFORM=wayland
+export QT_QPA_PLATFORM=xcb
 export MOZ_ENABLE_WAYLAND=1
 
 # Detect QEMU virtio-gpu and select safe software/pixman rendering

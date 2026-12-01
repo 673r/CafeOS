@@ -18,7 +18,7 @@ build/%.o: src/%.c | build
 	$(CC) $(CFLAGS) $(SDL_CFLAGS) -c $< -o $@
 
 $(TARGET): $(OBJS)
-	$(CC) $(CFLAGS) $(OBJS) -o $@ $(SDL_LIBS) -lpng -lm
+	$(CC) $(CFLAGS) $(OBJS) -o $@ $(SDL_LIBS) -lpng -lm -lX11
 
 clean:
 	rm -rf build

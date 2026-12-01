@@ -16,6 +16,7 @@ make -C "$WORKSPACE/services/cafe-iosd" clean all
 
 echo "[CafeOS Sync] Replaying/checking ext4 journal before injection..."
 e2fsck -fy "$ROOTFS_IMG" || true
+tune2fs -m 0 "$ROOTFS_IMG" >/dev/null 2>&1 || true
 
 echo "[CafeOS Sync] Injecting binaries and CafeOS services into $ROOTFS_IMG via debugfs..."
 debugfs -w "$ROOTFS_IMG" <<EOF
@@ -38,6 +39,13 @@ rm /etc/systemd/system/cafeos-shell.service
 write $WORKSPACE/os/rootfs-overlay/etc/systemd/system/cafeos-shell.service /etc/systemd/system/cafeos-shell.service
 set_inode_field /etc/systemd/system/cafeos-shell.service mode 0100644
 
+rm /etc/systemd/system/cafeos-games-mount.service
+write $WORKSPACE/os/rootfs-overlay/etc/systemd/system/cafeos-games-mount.service /etc/systemd/system/cafeos-games-mount.service
+set_inode_field /etc/systemd/system/cafeos-games-mount.service mode 0100644
+
+rm /etc/systemd/system/multi-user.target.wants/cafeos-games-mount.service
+symlink /etc/systemd/system/multi-user.target.wants/cafeos-games-mount.service /etc/systemd/system/cafeos-games-mount.service
+
 rm /usr/local/bin/cafeos-session.sh
 write $WORKSPACE/os/rootfs-overlay/usr/local/bin/cafeos-session.sh /usr/local/bin/cafeos-session.sh
 set_inode_field /usr/local/bin/cafeos-session.sh mode 0100755
@@ -45,6 +53,10 @@ set_inode_field /usr/local/bin/cafeos-session.sh mode 0100755
 rm /usr/local/bin/cafeos-sysctl.sh
 write $WORKSPACE/os/rootfs-overlay/usr/local/bin/cafeos-sysctl.sh /usr/local/bin/cafeos-sysctl.sh
 set_inode_field /usr/local/bin/cafeos-sysctl.sh mode 0100755
+
+rm /usr/local/bin/cafeos-launch-dolphin.sh
+write $WORKSPACE/os/rootfs-overlay/usr/local/bin/cafeos-launch-dolphin.sh /usr/local/bin/cafeos-launch-dolphin.sh
+set_inode_field /usr/local/bin/cafeos-launch-dolphin.sh mode 0100755
 
 mkdir /usr/share/cafeos
 mkdir /usr/share/cafeos/ui

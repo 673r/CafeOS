@@ -1,8 +1,12 @@
 #include "sys_backend.h"
 #include "audio.h"
 #include <SDL.h>
+#include <X11/Xlib.h>
+#include <X11/keysym.h>
 #include <ctype.h>
 #include <dirent.h>
+#include <poll.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -14,6 +18,16 @@
 #include <unistd.h>
 
 static const char *SYSCTL_BIN = "/usr/local/bin/cafeos-sysctl.sh";
+static const char *DOLPHIN_LAUNCHER = "/usr/local/bin/cafeos-launch-dolphin.sh";
+static SDL_Window *g_main_win = NULL;
+static pid_t g_game_pid = -1;
+static Display *g_x11_dpy = NULL;
+static bool g_x11_grabbed = false;
+static uint32_t g_last_x11_try = 0;
+
+void sys_set_window(SDL_Window *win) {
+    g_main_win = win;
+}
 
 static bool file_exists(const char *p) {
     struct stat st;
@@ -75,13 +89,26 @@ static void scan_dir_games(AppState *app, const char *dir_path, int depth) {
                 snprintf(g->path, sizeof(g->path), "%s", full);
                 snprintf(g->ext, sizeof(g->ext), "%s", ext);
                 g->size_mb = (uint32_t)(st.st_size / (1024ULL * 1024ULL));
-                snprintf(g->title, sizeof(g->title), "%s", ent->d_name);
+                snprintf(g->title, sizeof(g->title), "%.95s", ent->d_name);
                 char *dot = strrchr(g->title, '.');
                 if (dot) *dot = '\0';
+                size_t tlen = strlen(g->title);
+                if (tlen > 5 && strcasecmp(g->title + tlen - 5, ".nkit") == 0) {
+                    g->title[tlen - 5] = '\0';
+                    snprintf(g->ext, sizeof(g->ext), "NKIT");
+                }
             }
         }
     }
     closedir(d);
+}
+
+static int cmp_game_entry(const void *pa, const void *pb) {
+    const GameEntry *a = (const GameEntry *)pa;
+    const GameEntry *b = (const GameEntry *)pb;
+    int r = strcasecmp(a->title, b->title);
+    if (r != 0) return r;
+    return strcmp(a->path, b->path);
 }
 
 void sys_scan_games(AppState *app) {
@@ -91,6 +118,9 @@ void sys_scan_games(AppState *app) {
     scan_dir_games(app, local_games, 0);
     scan_dir_games(app, "/media", 0);
     scan_dir_games(app, "/mnt", 0);
+    if (app->game_count > 1) {
+        qsort(app->games, (size_t)app->game_count, sizeof(GameEntry), cmp_game_entry);
+    }
     state_rebuild_channels(app);
 }
 
@@ -252,9 +282,10 @@ void sys_set_volume(AppState *app, int delta) {
 
 static const char *find_dolphin_bin(void) {
     const char *candidates[] = {
+        "/usr/games/dolphin-emu-nogui",
+        "/usr/bin/dolphin-emu-nogui",
         "/usr/games/dolphin-emu",
-        "/usr/bin/dolphin-emu",
-        "/usr/bin/dolphin-emu-nogui"
+        "/usr/bin/dolphin-emu"
     };
     for (size_t i = 0; i < sizeof(candidates) / sizeof(candidates[0]); i++) {
         if (access(candidates[i], X_OK) == 0) return candidates[i];
@@ -262,13 +293,309 @@ static const char *find_dolphin_bin(void) {
     return NULL;
 }
 
+static int x11_nonfatal_error(Display *d, XErrorEvent *ev) {
+    (void)d;
+    (void)ev;
+    return 0;
+}
+
+static void x11_arm_grab(bool arm) {
+    static const KeySym k_syms[4] = {XK_Escape, XK_h, XK_Home, XK_F1};
+    static const unsigned int k_mods[4] = {0, LockMask, Mod2Mask, LockMask | Mod2Mask};
+
+    if (!arm) {
+        if (g_x11_dpy && g_x11_grabbed) {
+            Window root = DefaultRootWindow(g_x11_dpy);
+            for (int i = 0; i < 4; i++) {
+                KeyCode kc = XKeysymToKeycode(g_x11_dpy, k_syms[i]);
+                if (!kc) continue;
+                for (int m = 0; m < 4; m++) {
+                    XUngrabKey(g_x11_dpy, kc, k_mods[m], root);
+                }
+            }
+            XSync(g_x11_dpy, False);
+            while (XPending(g_x11_dpy) > 0) {
+                XEvent ev;
+                XNextEvent(g_x11_dpy, &ev);
+            }
+        }
+        g_x11_grabbed = false;
+        return;
+    }
+
+    if (!g_x11_dpy) {
+        XSetErrorHandler(x11_nonfatal_error);
+        const char *disp = getenv("DISPLAY");
+        if (!disp || !*disp) disp = ":0";
+        g_x11_dpy = XOpenDisplay(disp);
+        if (!g_x11_dpy) return;
+    }
+
+    if (!g_x11_grabbed) {
+        Window root = DefaultRootWindow(g_x11_dpy);
+        for (int i = 0; i < 4; i++) {
+            KeyCode kc = XKeysymToKeycode(g_x11_dpy, k_syms[i]);
+            if (!kc) continue;
+            for (int m = 0; m < 4; m++) {
+                XGrabKey(g_x11_dpy, kc, k_mods[m], root, False,
+                         GrabModeAsync, GrabModeAsync);
+            }
+        }
+        XSelectInput(g_x11_dpy, root, KeyPressMask);
+        XSync(g_x11_dpy, False);
+        while (XPending(g_x11_dpy) > 0) {
+            XEvent ev;
+            XNextEvent(g_x11_dpy, &ev);
+        }
+        g_x11_grabbed = true;
+        static bool logged_ok = false;
+        if (!logged_ok) {
+            logged_ok = true;
+            fprintf(stderr, "CAFEOS_X11_GRAB_OK\n");
+            fflush(stderr);
+        }
+    }
+}
+
+static void x11_close(void) {
+    x11_arm_grab(false);
+    if (g_x11_dpy) {
+        XCloseDisplay(g_x11_dpy);
+        g_x11_dpy = NULL;
+    }
+}
+
+static void restore_shell_window(void) {
+    if (g_main_win) {
+        SDL_ShowWindow(g_main_win);
+        SDL_RaiseWindow(g_main_win);
+        SDL_ShowCursor(SDL_DISABLE);
+        SDL_PumpEvents();
+        SDL_FlushEvents(SDL_FIRSTEVENT, SDL_LASTEVENT);
+    }
+    audio_pause(false);
+}
+
+static void read_dolphin_log_tail(char *err_tail, size_t err_sz) {
+    if (!err_tail || err_sz == 0) return;
+    err_tail[0] = '\0';
+    FILE *lf = fopen("/tmp/cafeos-dolphin.log", "r");
+    if (!lf) return;
+    char line[256];
+    while (fgets(line, sizeof(line), lf)) {
+        size_t l = strlen(line);
+        while (l > 0 && (line[l - 1] == '\n' || line[l - 1] == '\r')) line[--l] = '\0';
+        if (l > 0) snprintf(err_tail, err_sz, "%s", line);
+    }
+    fclose(lf);
+}
+
+static bool start_dolphin_process(AppState *app, const char *mode,
+                                  const char *target, const char *title) {
+    x11_close();
+    snprintf(app->active_game_mode, sizeof(app->active_game_mode), "%s", mode);
+    snprintf(app->active_game_target, sizeof(app->active_game_target), "%s", target);
+    snprintf(app->active_game_title, sizeof(app->active_game_title), "%s", title);
+
+    cafe_ipc_prepare_title(title);
+    audio_pause(true);
+    if (g_main_win) {
+        SDL_HideWindow(g_main_win);
+        SDL_PumpEvents();
+    }
+
+    pid_t pid = fork();
+    if (pid == 0) {
+        setpgid(0, 0);
+        if (access(DOLPHIN_LAUNCHER, X_OK) == 0) {
+            execl(DOLPHIN_LAUNCHER, "cafeos-launch-dolphin.sh",
+                  mode, target, app->widescreen_16_9 ? "1" : "0", (char *)NULL);
+        } else {
+            const char *dolphin = find_dolphin_bin();
+            if (dolphin) {
+                if (strcmp(mode, "nand") == 0) {
+                    execl(dolphin, "dolphin-emu-nogui", "-p", "x11", "-u", target, (char *)NULL);
+                } else {
+                    execl(dolphin, "dolphin-emu-nogui", "-p", "x11", "-e", target, (char *)NULL);
+                }
+            }
+        }
+        _exit(127);
+    }
+
+    if (pid < 0) {
+        restore_shell_window();
+        cafe_ipc_close_title();
+        cafe_ipc_switch_fg(2);
+        app->game_running = false;
+        app->game_paused = false;
+        return false;
+    }
+
+    g_game_pid = pid;
+    g_last_x11_try = 0;
+    app->game_running = true;
+    app->game_paused = false;
+    app->game_want_resume = false;
+    x11_arm_grab(true);
+    return true;
+}
+
+void sys_game_pause(AppState *app) {
+    if (!app->game_running || app->game_paused || g_game_pid <= 0) return;
+    x11_arm_grab(false);
+    kill(-g_game_pid, SIGSTOP);
+    app->game_paused = true;
+
+    restore_shell_window();
+    audio_play_sfx(SFX_SELECT);
+
+    app->prev_screen = SCREEN_GRID;
+    app->screen = SCREEN_HOME_MENU;
+    app->home_anim = 0.01f;
+    app->home_closing = false;
+    cafe_ipc_switch_fg(5);
+    cafe_ipc_refresh(&app->cafe_ipc);
+}
+
+void sys_game_resume(AppState *app) {
+    if (!app->game_running || !app->game_paused || g_game_pid <= 0) return;
+    if (g_main_win) {
+        SDL_HideWindow(g_main_win);
+        SDL_PumpEvents();
+    }
+    audio_pause(true);
+    app->game_paused = false;
+    cafe_ipc_switch_fg(15);
+    x11_arm_grab(true);
+    kill(-g_game_pid, SIGCONT);
+    fprintf(stderr, "CAFEOS_GAME_RESUMED\n");
+    fflush(stderr);
+}
+
+void sys_game_stop(AppState *app) {
+    x11_close();
+    if (g_game_pid > 0) {
+        kill(-g_game_pid, SIGCONT);
+        kill(-g_game_pid, SIGTERM);
+        int st = 0;
+        for (int i = 0; i < 30; i++) {
+            pid_t r = waitpid(g_game_pid, &st, WNOHANG);
+            if (r == g_game_pid || r < 0) break;
+            SDL_Delay(50);
+        }
+        if (waitpid(g_game_pid, &st, WNOHANG) == 0) {
+            kill(-g_game_pid, SIGKILL);
+            waitpid(g_game_pid, &st, 0);
+        }
+        g_game_pid = -1;
+    }
+
+    app->game_running = false;
+    app->game_paused = false;
+    app->game_want_resume = false;
+    app->active_game_title[0] = '\0';
+    app->home_anim = 0.0f;
+    app->home_closing = false;
+
+    restore_shell_window();
+    cafe_ipc_close_title();
+    cafe_ipc_switch_fg(2);
+    sys_refresh_status(app);
+    app->screen = SCREEN_GRID;
+    fprintf(stderr, "CAFEOS_GAME_STOPPED\n");
+    fflush(stderr);
+}
+
+void sys_game_reset(AppState *app) {
+    char mode[16], target[512], title[128];
+    snprintf(mode, sizeof(mode), "%s", app->active_game_mode[0] ? app->active_game_mode : "game");
+    snprintf(target, sizeof(target), "%s", app->active_game_target);
+    snprintf(title, sizeof(title), "%s", app->active_game_title[0] ? app->active_game_title : "CafeOS Title");
+    sys_game_stop(app);
+    if (target[0]) {
+        start_dolphin_process(app, mode, target, title);
+    }
+}
+
+void sys_game_poll(AppState *app) {
+    if (!app->game_running || app->game_paused) return;
+
+    if (g_game_pid > 0) {
+        int st = 0;
+        pid_t r = waitpid(g_game_pid, &st, WNOHANG);
+        if (r == g_game_pid || r < 0) {
+            int rc = -1;
+            if (r == g_game_pid) {
+                if (WIFEXITED(st)) rc = WEXITSTATUS(st);
+                else if (WIFSIGNALED(st)) rc = 128 + WTERMSIG(st);
+            }
+            bool was_nand = (strcmp(app->active_game_mode, "nand") == 0);
+            x11_close();
+            g_game_pid = -1;
+            app->game_running = false;
+            app->game_paused = false;
+            app->game_want_resume = false;
+            app->active_game_title[0] = '\0';
+
+            restore_shell_window();
+            cafe_ipc_close_title();
+            cafe_ipc_switch_fg(2);
+            sys_refresh_status(app);
+
+            if (rc != 0 && rc != 143 && rc != 137) {
+                char err_line[220];
+                read_dolphin_log_tail(err_line, sizeof(err_line));
+                char body[256];
+                snprintf(body, sizeof(body),
+                         was_nand ? "Dolphin NAND session exited with status %d.\n%s"
+                                  : "Dolphin exited with status %d.\n%s",
+                         rc, err_line[0] ? err_line : "Check /tmp/cafeos-dolphin.log for details.");
+                audio_play_sfx(SFX_ERROR);
+                state_show_error(app, was_nand ? "160-0104" : "150-3040",
+                                 was_nand ? "NAND Execution Error" : "Title Execution Error", body);
+            } else {
+                app->screen = SCREEN_GRID;
+            }
+            return;
+        }
+    }
+
+    uint32_t now = SDL_GetTicks();
+    if (!g_x11_dpy && (now - g_last_x11_try) >= 200) {
+        g_last_x11_try = now;
+        x11_arm_grab(true);
+    }
+
+    if (g_x11_dpy) {
+        struct pollfd pfd = { .fd = ConnectionNumber(g_x11_dpy), .events = POLLIN, .revents = 0 };
+        int pr = (XPending(g_x11_dpy) > 0) ? 1 : poll(&pfd, 1, 25);
+        if (pr > 0) {
+            bool trigger = false;
+            while (XPending(g_x11_dpy) > 0) {
+                XEvent ev;
+                XNextEvent(g_x11_dpy, &ev);
+                if (ev.type == KeyPress) {
+                    trigger = true;
+                }
+            }
+            if (trigger) {
+                fprintf(stderr, "CAFEOS_GAME_HOME_TRIGGERED\n");
+                fflush(stderr);
+                sys_game_pause(app);
+            }
+        }
+    } else {
+        SDL_Delay(25);
+    }
+}
+
 void sys_launch_game(AppState *app, const GameEntry *game) {
     const char *dolphin = find_dolphin_bin();
-    if (!dolphin) {
+    if (!dolphin && access(DOLPHIN_LAUNCHER, X_OK) != 0) {
         audio_play_sfx(SFX_ERROR);
         state_show_error(app, "150-3031", "nn_cmpt / vWii Runtime Unavailable",
-                         "Dolphin core (dolphin-emu) is not installed in this OS image.\n"
-                         "Install dolphin-emu or build with amd64/trixie support.");
+                         "Dolphin core (dolphin-emu) is not installed in this OS image.");
         return;
     }
 
@@ -276,24 +603,16 @@ void sys_launch_game(AppState *app, const GameEntry *game) {
     snprintf(msg, sizeof(msg), "Launched title (PFID 15): %s", game->title);
     state_add_message(app, msg);
 
-    cafe_ipc_prepare_title(game->title);
-    audio_pause(true);
-    pid_t pid = fork();
-    if (pid == 0) {
-        execl(dolphin, "dolphin-emu", "-b", "-e", game->path, (char *)NULL);
-        _exit(127);
-    } else if (pid > 0) {
-        int st = 0;
-        waitpid(pid, &st, 0);
+    if (!start_dolphin_process(app, "game", game->path, game->title)) {
+        audio_play_sfx(SFX_ERROR);
+        state_show_error(app, "150-3040", "Title Execution Error",
+                         "Failed to fork Dolphin child process.");
     }
-    audio_pause(false);
-    cafe_ipc_close_title();
-    sys_refresh_status(app);
 }
 
 void sys_launch_nand(AppState *app) {
     const char *dolphin = find_dolphin_bin();
-    if (!dolphin) {
+    if (!dolphin && access(DOLPHIN_LAUNCHER, X_OK) != 0) {
         audio_play_sfx(SFX_ERROR);
         state_show_error(app, "150-3032", "nn_cmpt / vWii Runtime Unavailable",
                          "Dolphin core (dolphin-emu) is not installed in this OS image.");
@@ -307,18 +626,11 @@ void sys_launch_nand(AppState *app) {
         return;
     }
     state_add_message(app, "Booted user-supplied NAND System Menu (nn_cmpt).");
-    cafe_ipc_prepare_title("User NAND System Menu");
-    audio_pause(true);
-    pid_t pid = fork();
-    if (pid == 0) {
-        execl(dolphin, "dolphin-emu", "-b", "-u", app->nand_path, (char *)NULL);
-        _exit(127);
-    } else if (pid > 0) {
-        int st = 0;
-        waitpid(pid, &st, 0);
+    if (!start_dolphin_process(app, "nand", app->nand_path, "User NAND System Menu")) {
+        audio_play_sfx(SFX_ERROR);
+        state_show_error(app, "160-0104", "NAND Execution Error",
+                         "Failed to fork Dolphin NAND child process.");
     }
-    audio_pause(false);
-    cafe_ipc_close_title();
 }
 
 void sys_power_action(const char *action) {

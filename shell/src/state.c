@@ -72,9 +72,13 @@ void state_init(AppState *app) {
     app->preview_start_scale = 1.0f;
     app->opt_data_scale = 1.0f;
     app->opt_set_scale = 1.0f;
+    app->dm_scale[0] = 1.0f;
+    app->dm_scale[1] = 1.0f;
+    app->dm_scale[2] = 1.0f;
     app->pointer_visible = true;
     app->pointer_down = false;
     app->transition_alpha = 0.0f;
+    app->toast_anim = 0.0f;
     app->sys.volume_pct = 75;
     snprintf(app->nand_path, sizeof(app->nand_path), "/var/lib/cafeos/nand");
 
@@ -257,12 +261,8 @@ void state_rebuild_channels(AppState *app) {
     /* Slot 0: Disc Channel */
     app->channels[0].type = CHAN_DISC;
     snprintf(app->channels[0].title, sizeof(app->channels[0].title), "Disc Channel");
-    if (app->game_count > 0) {
-        snprintf(app->channels[0].subtitle, sizeof(app->channels[0].subtitle), "%s", app->games[0].title);
-        app->channels[0].game_index = 0;
-    } else {
-        snprintf(app->channels[0].subtitle, sizeof(app->channels[0].subtitle), "Wii / GameCube Disc");
-    }
+    snprintf(app->channels[0].subtitle, sizeof(app->channels[0].subtitle), "Wii / GameCube Disc");
+    app->channels[0].game_index = -1;
     app->channels[0].accent_r = 42; app->channels[0].accent_g = 175; app->channels[0].accent_b = 245;
 
     /* Slot 1: Mii Channel */
@@ -378,6 +378,16 @@ void state_step_animations(AppState *app, float dt) {
     app->preview_start_scale = lerp_f(app->preview_start_scale, (app->hover_id == 201) ? 1.06f : 1.0f, k);
     app->opt_data_scale = lerp_f(app->opt_data_scale, (app->hover_id == 300) ? 1.055f : 1.0f, k);
     app->opt_set_scale = lerp_f(app->opt_set_scale, (app->hover_id == 301) ? 1.055f : 1.0f, k);
+    for (int i = 0; i < 3; i++) {
+        app->dm_scale[i] = lerp_f(app->dm_scale[i], (app->hover_id == 310 + i) ? 1.055f : 1.0f, k);
+    }
+
+    bool toast_active = (app->toast_msg[0] != '\0' && SDL_GetTicks() < app->toast_until);
+    app->toast_anim = lerp_f(app->toast_anim, toast_active ? 1.0f : 0.0f, k);
+    if (!toast_active && app->toast_anim < 0.01f) {
+        app->toast_anim = 0.0f;
+        app->toast_msg[0] = '\0';
+    }
 
     /* Horizontal page slide */
     if (fabsf(app->page_slide_x) > 0.5f) {
@@ -422,8 +432,12 @@ void state_step_animations(AppState *app, float dt) {
             if (app->home_anim <= 0.0f) {
                 app->home_anim = 0.0f;
                 app->home_closing = false;
-                cafe_ipc_switch_fg(2);
-                app->screen = (app->prev_screen == SCREEN_HOME_MENU) ? SCREEN_GRID : app->prev_screen;
+                if (app->game_running && app->game_paused) {
+                    app->game_want_resume = true;
+                } else {
+                    cafe_ipc_switch_fg(2);
+                    app->screen = (app->prev_screen == SCREEN_HOME_MENU) ? SCREEN_GRID : app->prev_screen;
+                }
             }
         } else if (app->home_anim < 1.0f) {
             app->home_anim += dt / 0.20f;

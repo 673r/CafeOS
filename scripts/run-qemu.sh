@@ -7,6 +7,12 @@ source "$SCRIPT_DIR/env.sh"
 
 ARCH="${ARCH:-arm64}"
 OUT_DIR="$CAFEOS_ROOT/build/out/$ARCH"
+GAMES_DIR="$CAFEOS_ROOT/games"
+mkdir -p "$GAMES_DIR"
+HOST_CPUS="$(sysctl -n hw.ncpu 2>/dev/null || echo 4)"
+DEFAULT_SMP=$((HOST_CPUS > 6 ? 6 : (HOST_CPUS > 2 ? HOST_CPUS - 1 : 2)))
+QEMU_SMP="${QEMU_SMP:-$DEFAULT_SMP}"
+QEMU_MEM="${QEMU_MEM:-4096}"
 HEADLESS_VERIFY=0
 UEFI_MODE=0
 
@@ -34,8 +40,13 @@ run_qmp_verify() {
     local menu_ppm="$OUT_DIR/verify-menu.ppm"
     local preview_ppm="$OUT_DIR/verify-preview.ppm"
     local options_ppm="$OUT_DIR/verify-options.ppm"
+    local datamgmt_ppm="$OUT_DIR/verify-datamgmt.ppm"
+    local library_ppm="$OUT_DIR/verify-library.ppm"
     local settings_ppm="$OUT_DIR/verify-settings.ppm"
     local home_ppm="$OUT_DIR/verify-home.ppm"
+    local game_ppm="$OUT_DIR/verify-game.ppm"
+    local ingame_home_ppm="$OUT_DIR/verify-ingame-home.ppm"
+    local return_menu_ppm="$OUT_DIR/verify-return-menu.ppm"
 
     echo "[CafeOS Verify] Waiting for CAFEOS_SHELL_READY on serial log..."
     local deadline=$((SECONDS + 75))
@@ -54,10 +65,10 @@ run_qmp_verify() {
     fi
 
     sleep 2
-    python3 - "$qmp_sock" "$boot_ppm" "$menu_ppm" "$preview_ppm" "$options_ppm" "$settings_ppm" "$home_ppm" <<'PYEOF'
+    python3 - "$qmp_sock" "$boot_ppm" "$menu_ppm" "$preview_ppm" "$options_ppm" "$datamgmt_ppm" "$library_ppm" "$settings_ppm" "$home_ppm" "$game_ppm" "$ingame_home_ppm" "$return_menu_ppm" <<'PYEOF'
 import json, socket, sys, time
 
-sock_path, boot_ppm, menu_ppm, preview_ppm, options_ppm, settings_ppm, home_ppm = sys.argv[1:8]
+sock_path, boot_ppm, menu_ppm, preview_ppm, options_ppm, datamgmt_ppm, library_ppm, settings_ppm, home_ppm, game_ppm, ingame_home_ppm, return_menu_ppm = sys.argv[1:13]
 
 s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
 s.settimeout(10)
@@ -123,9 +134,27 @@ time.sleep(0.3)
 cmd("send-key", {"keys": [{"type": "qcode", "data": "esc"}]})
 time.sleep(0.9)
 cmd("send-key", {"keys": [{"type": "qcode", "data": "w"}]})
-time.sleep(0.8)
+time.sleep(0.7)
 cmd("screendump", {"filename": options_ppm})
-time.sleep(0.3)
+time.sleep(0.25)
+click_abs(390, 336) # Data Management icon
+time.sleep(0.6)
+move_abs(640, 390)
+time.sleep(0.25)
+cmd("screendump", {"filename": datamgmt_ppm})
+time.sleep(0.25)
+click_abs(264, 304) # Channels / Games -> Game Library
+time.sleep(0.6)
+click_abs(1090, 650) # Rescan USB -> triggers Wii notification toast!
+time.sleep(0.35)
+move_abs(640, 390)
+time.sleep(0.15)
+cmd("screendump", {"filename": library_ppm})
+time.sleep(0.25)
+click_abs(170, 650) # Back -> Grid
+time.sleep(0.5)
+cmd("send-key", {"keys": [{"type": "qcode", "data": "w"}]})
+time.sleep(0.6)
 click_abs(890, 336) # Wii Settings icon
 time.sleep(0.7)
 cmd("screendump", {"filename": settings_ppm})
@@ -140,12 +169,44 @@ move_abs(910, 460)
 time.sleep(0.25)
 cmd("screendump", {"filename": home_ppm})
 time.sleep(0.3)
+cmd("send-key", {"keys": [{"type": "qcode", "data": "esc"}]})
+time.sleep(0.6)
+click_abs(228, 106) # Disc Channel preview
+time.sleep(0.9)
+click_abs(865, 616) # Disc Channel Start -> should open Game Library (not launch a game)
+time.sleep(0.8)
+click_abs(170, 650) # Back -> Grid
+time.sleep(0.6)
+click_abs(1050, 254) # Slot 7 -> Mario Kart Wii preview
+time.sleep(0.9)
+click_abs(865, 616) # Start button -> launch Mario Kart Wii
+time.sleep(10.0)
+for _ in range(3):
+    cmd("send-key", {"keys": [{"type": "qcode", "data": "ret"}]})
+    time.sleep(0.4)
+    click_abs(640, 360)
+    time.sleep(3.5)
+time.sleep(2.0)
+cmd("screendump", {"filename": game_ppm})
+time.sleep(0.3)
+cmd("send-key", {"keys": [{"type": "qcode", "data": "h"}]}) # open in-game CafeOS HOME Menu
+time.sleep(1.5)
+cmd("screendump", {"filename": ingame_home_ppm})
+time.sleep(0.3)
+click_abs(1124, 56) # Close -> resume Dolphin game
+time.sleep(1.5)
+cmd("send-key", {"keys": [{"type": "qcode", "data": "esc"}]}) # re-open in-game HOME Menu via Esc
+time.sleep(1.5)
+click_abs(353, 210) # Wii Menu -> cleanly stop game & return to shell
+time.sleep(2.0)
+cmd("screendump", {"filename": return_menu_ppm})
+time.sleep(0.3)
 cmd("quit")
 s.close()
 PYEOF
 
     if command -v sips >/dev/null 2>&1; then
-        for f in verify-boot verify-menu verify-preview verify-options verify-settings verify-home; do
+        for f in verify-boot verify-menu verify-preview verify-options verify-datamgmt verify-library verify-settings verify-home verify-game verify-ingame-home verify-return-menu; do
             sips -s format png "$OUT_DIR/${f}.ppm" --out "$OUT_DIR/${f}.png" >/dev/null 2>&1 || true
         done
     fi
@@ -169,12 +230,13 @@ if [ "$ARCH" = "arm64" ]; then
             -machine virt,highmem=on \
             -accel hvf \
             -cpu host \
-            -m 2048 \
-            -smp 4 \
+            -m "$QEMU_MEM" \
+            -smp "$QEMU_SMP" \
             -kernel "$VMLINUZ" \
             -initrd "$INITRD" \
             -append "root=LABEL=CAFEOS_ROOT rw loglevel=4 vt.global_cursor_default=0 console=ttyAMA0 systemd.journald.forward_to_console=1" \
             -drive "file=$ROOTFS,if=virtio,format=raw" \
+            -virtfs "local,path=$GAMES_DIR,mount_tag=cafeos_games,security_model=none,readonly=on" \
             -device virtio-gpu-pci,xres=1280,yres=720 \
             -display none \
             -device qemu-xhci \
@@ -203,10 +265,11 @@ if [ "$ARCH" = "arm64" ]; then
             -machine virt,highmem=on \
             -accel hvf \
             -cpu host \
-            -m 2048 \
-            -smp 4 \
+            -m "$QEMU_MEM" \
+            -smp "$QEMU_SMP" \
             -bios /opt/homebrew/share/qemu/edk2-aarch64-code.fd \
             -drive "file=$DISK_IMG,if=virtio,format=raw" \
+            -virtfs "local,path=$GAMES_DIR,mount_tag=cafeos_games,security_model=none,readonly=on" \
             -device virtio-gpu-pci,xres=1280,yres=720 \
             -display cocoa,show-cursor=off \
             -device qemu-xhci \
@@ -221,12 +284,13 @@ if [ "$ARCH" = "arm64" ]; then
             -machine virt,highmem=on \
             -accel hvf \
             -cpu host \
-            -m 2048 \
-            -smp 4 \
+            -m "$QEMU_MEM" \
+            -smp "$QEMU_SMP" \
             -kernel "$VMLINUZ" \
             -initrd "$INITRD" \
             -append "root=LABEL=CAFEOS_ROOT rw quiet loglevel=3 vt.global_cursor_default=0 console=ttyAMA0" \
             -drive "file=$ROOTFS,if=virtio,format=raw" \
+            -virtfs "local,path=$GAMES_DIR,mount_tag=cafeos_games,security_model=none,readonly=on" \
             -device virtio-gpu-pci,xres=1280,yres=720 \
             -display cocoa,show-cursor=off \
             -device qemu-xhci \
@@ -241,10 +305,11 @@ else
     DISK_IMG="$OUT_DIR/cafeos-amd64.img"
     exec qemu-system-x86_64 \
         -machine q35 \
-        -m 2048 \
-        -smp 4 \
+        -m "$QEMU_MEM" \
+        -smp "$QEMU_SMP" \
         -bios /opt/homebrew/share/qemu/edk2-x86_64-code.fd \
         -drive "file=$DISK_IMG,if=virtio,format=raw" \
+        -virtfs "local,path=$GAMES_DIR,mount_tag=cafeos_games,security_model=none,readonly=on" \
         -device virtio-gpu-pci,xres=1280,yres=720 \
         -display cocoa,show-cursor=off \
         -device qemu-xhci \

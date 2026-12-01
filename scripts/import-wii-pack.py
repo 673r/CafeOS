@@ -77,6 +77,10 @@ def make_crt_frames():
     sh_img = Image.new("RGBA", (W, H), (35, 45, 62, 255))
     sh_img.putalpha(Image.fromarray(sh_a.astype(np.uint8), mode="L"))
     shadow.alpha_composite(sh_img.filter(ImageFilter.GaussianBlur(4.0)), (1, 3))
+    # Punch out inner curved-CRT area completely so banner brightness is 100% untouched!
+    sh_arr = np.array(shadow, dtype=np.float32)
+    sh_arr[..., 3] *= (1.0 - np.array(inner_mask, dtype=np.float32) / 255.0)
+    shadow = Image.fromarray(sh_arr.astype(np.uint8), mode="RGBA")
 
     grad = np.zeros((H, W, 4), dtype=np.uint8)
     yy = np.linspace(236, 178, H)[:, None]
@@ -139,15 +143,15 @@ def make_crt_frames():
     sh_m.paste(crt_inner, (ox, oy))
 
     yg = np.linspace(1.0, 0.0, ih)[:, None]
-    glass = np.clip((yg - 0.52) / 0.48, 0.0, 1.0) * 26.0
-    base_silver = np.full((ih, iw, 4), (222, 226, 234, 255), dtype=np.float32)
+    glass = np.clip((yg - 0.50) / 0.50, 0.0, 1.0) * 24.0
+    base_silver = np.full((ih, iw, 4), (238, 241, 246, 255), dtype=np.float32)
 
     for idx, fname in enumerate(static_names):
         st_im = Image.open(os.path.join(PACK, "Wii Menu", fname)).convert("RGBA").resize(
             (iw, ih), Image.Resampling.LANCZOS
         )
         st_arr = np.array(st_im, dtype=np.float32)
-        blended = np.clip(base_silver * 0.68 + st_arr * 0.32, 0, 255)
+        blended = np.clip(base_silver * 0.80 + st_arr * 0.20, 0, 255)
         blended[..., :3] = np.clip(blended[..., :3] + glass[..., None], 0, 255)
         crt_body = Image.fromarray(blended.astype(np.uint8), mode="RGBA")
         crt_body.putalpha(crt_inner)
@@ -224,158 +228,151 @@ def import_grab_cursor():
     print("Built authentic Wii grabbed-fist cursor cursor_p1_grab.png")
 
 
-def make_glossy_capsule(w: int, h: int, top_rgb, mid_rgb, bot_rgb, border_rgb,
-                        shadow_offset=(0, 5), glow_rgb=None) -> Image.Image:
-    """2x supersampled puffy Frutiger Aero Wii HOME Menu capsule."""
-    S = 2
-    W, H = w * S, h * S
-    pad = 16 * S
-    cw, ch = W - pad * 2, H - pad * 2
-    r = ch // 2
+def three_slice_capsule(left_path: str, mid_path: str, right_path: str,
+                        out_w: int, out_h: int,
+                        tint_rgb=None, glow_rgb=None, pad: int = 8) -> Image.Image:
+    """Assemble an authentic Wii pill directly from real 3-slice HD pack textures."""
+    lc = Image.open(left_path).convert("RGBA")
+    mc = Image.open(mid_path).convert("RGBA")
+    rc = Image.open(right_path).convert("RGBA")
 
-    mask = Image.new("L", (W, H), 0)
-    md = ImageDraw.Draw(mask)
-    md.rounded_rectangle([pad, pad, pad + cw - 1, pad + ch - 1], radius=r, fill=255)
+    ih = out_h - pad * 2
+    lw = max(1, int(round(lc.width * (ih / lc.height))))
+    rw = max(1, int(round(rc.width * (ih / rc.height))))
+    iw = out_w - pad * 2
+    mw = max(1, iw - lw - rw)
 
-    out = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    lc_s = lc.resize((lw, ih), Image.Resampling.LANCZOS)
+    mc_s = mc.resize((mw, ih), Image.Resampling.BILINEAR)
+    rc_s = rc.resize((rw, ih), Image.Resampling.LANCZOS)
 
+    pill = Image.new("RGBA", (iw, ih), (0, 0, 0, 0))
+    pill.paste(lc_s, (0, 0))
+    pill.paste(mc_s, (lw, 0))
+    pill.paste(rc_s, (lw + mw, 0))
+
+    if tint_rgb is not None:
+        arr = np.array(pill, dtype=np.float32)
+        # Brighten & subtly shift grayscale Wii pack cap toward target ice-white/blue tint
+        luma = (0.299 * arr[..., 0] + 0.587 * arr[..., 1] + 0.114 * arr[..., 2]) / 255.0
+        bright = 0.72 + 0.28 * luma
+        for c in range(3):
+            arr[..., c] = np.clip(tint_rgb[c] * bright, 0, 255)
+        pill = Image.fromarray(arr.astype(np.uint8), mode="RGBA")
+
+    canvas = Image.new("RGBA", (out_w, out_h), (0, 0, 0, 0))
+    a_mask = pill.split()[3]
     if glow_rgb is not None:
-        gm = dilate_mask(mask, 8)
-        g_img = Image.new("RGBA", (W, H), (*glow_rgb, 255))
-        g_img.putalpha(Image.fromarray((np.array(gm, dtype=np.float32) * 0.85).astype(np.uint8), mode="L"))
-        out.alpha_composite(g_img.filter(ImageFilter.GaussianBlur(7.0)))
+        gm = dilate_mask(a_mask, max(2, pad - 2))
+        g = Image.new("RGBA", (out_w, out_h), (*glow_rgb, 255))
+        g_m = Image.new("L", (out_w, out_h), 0)
+        g_m.paste(gm, (pad, pad))
+        g.putalpha(Image.fromarray((np.array(g_m, dtype=np.float32) * 0.72).astype(np.uint8), mode="L"))
+        canvas.alpha_composite(g.filter(ImageFilter.GaussianBlur(4.0)))
 
-    # Drop shadow
-    sh = Image.new("RGBA", (W, H), (0, 0, 0, 255))
-    sh.putalpha(Image.fromarray((np.array(mask, dtype=np.float32) * 0.55).astype(np.uint8), mode="L"))
-    out.alpha_composite(sh.filter(ImageFilter.GaussianBlur(5.0)), (shadow_offset[0] * S, shadow_offset[1] * S))
-
-    # Body vertical gradient (ice-white top -> pale periwinkle-blue bottom)
-    body_arr = np.zeros((H, W, 4), dtype=np.float32)
-    for y in range(pad, pad + ch):
-        t = (y - pad) / max(1, ch - 1)
-        if t < 0.45:
-            u = t / 0.45
-            col = [top_rgb[i] * (1 - u) + mid_rgb[i] * u for i in range(3)]
-        else:
-            u = (t - 0.45) / 0.55
-            col = [mid_rgb[i] * (1 - u) + bot_rgb[i] * u for i in range(3)]
-        body_arr[y, :, 0] = col[0]
-        body_arr[y, :, 1] = col[1]
-        body_arr[y, :, 2] = col[2]
-        body_arr[y, :, 3] = 255.0
-    body = Image.fromarray(body_arr.astype(np.uint8), mode="RGBA")
-    body.putalpha(mask)
-
-    # Top puffy specular dome highlight (upper 44% of pill)
-    hi_mask = Image.new("L", (W, H), 0)
-    hd = ImageDraw.Draw(hi_mask)
-    inset = 8 * S
-    hd.rounded_rectangle(
-        [pad + inset, pad + 3 * S, pad + cw - inset - 1, pad + int(ch * 0.46)],
-        radius=(int(ch * 0.46) - 3 * S) // 2,
-        fill=255,
-    )
-    hi_arr = np.zeros((H, W, 4), dtype=np.uint8)
-    hi_arr[..., 0] = 255
-    hi_arr[..., 1] = 255
-    hi_arr[..., 2] = 255
-    y_norm = np.clip(1.0 - (np.arange(H)[:, None] - (pad + 3 * S)) / max(1.0, ch * 0.43), 0.0, 1.0)
-    hi_a = (np.array(hi_mask, dtype=np.float32) * (0.35 + 0.45 * y_norm)).astype(np.uint8)
-    hi_arr[..., 3] = hi_a
-    hi_img = Image.fromarray(hi_arr, mode="RGBA").filter(ImageFilter.GaussianBlur(1.5))
-
-    body = Image.alpha_composite(body, hi_img)
-
-    # Crisp outer rim stroke
-    b_outer = dilate_mask(mask, 2)
-    b_a = np.clip(np.array(b_outer, dtype=np.float32) - np.array(mask, dtype=np.float32), 0, 255).astype(np.uint8)
-    rim = Image.new("RGBA", (W, H), (*border_rgb, 255))
-    rim.putalpha(Image.fromarray(b_a, mode="L"))
-
-    out = Image.alpha_composite(out, body)
-    out = Image.alpha_composite(out, rim)
-    return out.resize((w, h), Image.Resampling.LANCZOS)
+    sh = Image.new("RGBA", pill.size, (18, 24, 34, 255))
+    sh.putalpha(Image.fromarray((np.array(a_mask, dtype=np.float32) * 0.42).astype(np.uint8), mode="L"))
+    canvas.alpha_composite(sh.filter(ImageFilter.GaussianBlur(3.2)), (pad, pad + 3))
+    canvas.alpha_composite(pill, (pad, pad))
+    return canvas
 
 
 def import_home_menu_assets():
-    """Build 100% authentic Wii HOME Menu assets matching user's screenshot."""
+    """Build 100% authentic Wii HOME Menu assets using real 3-sliced pack textures."""
     # 1. Dim scanline overlay (1280x720)
     scan = np.zeros((720, 1280, 4), dtype=np.uint8)
     scan[..., 0] = 10
     scan[..., 1] = 12
     scan[..., 2] = 16
-    # Subtle 3px scanlines just like Wii HOME Menu
     row_alpha = np.where((np.arange(720) % 4) < 2, 224, 198).astype(np.uint8)[:, None]
     scan[..., 3] = row_alpha
     Image.fromarray(scan, mode="RGBA").save(os.path.join(UI_DIR, "home_bg_scanlines.png"), optimize=True)
 
-    # 2. Puffy white/ice-blue big HOME capsules (430x144 incl glow padding -> drawn at 430x144)
-    big_idle = make_glossy_capsule(
-        430, 144,
-        top_rgb=(250, 253, 255),
-        mid_rgb=(226, 236, 250),
-        bot_rgb=(204, 220, 244),
-        border_rgb=(172, 186, 210),
-        glow_rgb=None,
+    # 2. Big HOME Menu capsules (430x144) from real 3-slice Home Menu textures
+    l_big = os.path.join(PACK, "Home Menu/tex1_56x112_103aab14c3f59084_3.png")
+    m_big = os.path.join(PACK, "Home Menu/tex1_8x112_cd749b990680fa73_3.png")
+    r_big = os.path.join(PACK, "Home Menu/tex1_56x112_12fc976d79129782_3.png")
+    three_slice_capsule(l_big, m_big, r_big, 430, 144, tint_rgb=(234, 243, 255), glow_rgb=None, pad=10).save(
+        os.path.join(UI_DIR, "home_btn_big.png"), optimize=True
     )
-    big_hover = make_glossy_capsule(
-        430, 144,
-        top_rgb=(255, 255, 255),
-        mid_rgb=(234, 245, 255),
-        bot_rgb=(210, 232, 255),
-        border_rgb=(64, 198, 255),
-        glow_rgb=(54, 196, 255),
+    three_slice_capsule(l_big, m_big, r_big, 430, 144, tint_rgb=(242, 249, 255), glow_rgb=(54, 196, 255), pad=10).save(
+        os.path.join(UI_DIR, "home_btn_big_hover.png"), optimize=True
     )
-    big_idle.save(os.path.join(UI_DIR, "home_btn_big.png"), optimize=True)
-    big_hover.save(os.path.join(UI_DIR, "home_btn_big_hover.png"), optimize=True)
 
-    # 3. Close pill with blue circular House icon on left (260x84 incl glow padding)
-    house_icon = Image.open(os.path.join(PACK, "Home Menu", "tex1_56x56_703bcc22f2ba7b2a_5.png")).convert("RGBA")
-    house_icon = house_icon.resize((46, 46), Image.Resampling.LANCZOS)
-
-    close_idle = make_glossy_capsule(
-        260, 84,
-        top_rgb=(252, 254, 255),
-        mid_rgb=(234, 240, 248),
-        bot_rgb=(212, 222, 236),
-        border_rgb=(176, 186, 204),
-        shadow_offset=(0, 3),
-        glow_rgb=None,
+    # 3. Close pill (260x84) from real 3-slice Close textures + real blue House icon
+    l_cls = os.path.join(PACK, "Home Menu/tex1_32x80_5137256e1786ee66_3.png")
+    m_cls = os.path.join(PACK, "Home Menu/tex1_8x80_dcbd62f76ed4f301_3.png")
+    r_cls = os.path.join(PACK, "Home Menu/tex1_32x80_b1ec4bfa42e829cd_3.png")
+    house_icon = Image.open(os.path.join(PACK, "Home Menu/tex1_56x56_703bcc22f2ba7b2a_5.png")).convert("RGBA").resize(
+        (46, 46), Image.Resampling.LANCZOS
     )
-    close_idle.alpha_composite(house_icon, (20, (84 - 46) // 2))
-    close_idle.save(os.path.join(UI_DIR, "home_btn_close.png"), optimize=True)
+    for out_name, glow in [("home_btn_close.png", None), ("home_btn_close_hover.png", (54, 196, 255))]:
+        im = three_slice_capsule(l_cls, m_cls, r_cls, 260, 84, tint_rgb=(238, 244, 252), glow_rgb=glow, pad=8)
+        im.alpha_composite(house_icon, (18, (84 - 46) // 2))
+        im.save(os.path.join(UI_DIR, out_name), optimize=True)
 
-    close_hover = make_glossy_capsule(
-        260, 84,
-        top_rgb=(255, 255, 255),
-        mid_rgb=(238, 246, 255),
-        bot_rgb=(214, 234, 255),
-        border_rgb=(64, 198, 255),
-        shadow_offset=(0, 3),
-        glow_rgb=(54, 196, 255),
-    )
-    close_hover.alpha_composite(house_icon, (20, (84 - 46) // 2))
-    close_hover.save(os.path.join(UI_DIR, "home_btn_close_hover.png"), optimize=True)
-
-    # 4. Real HD Wii Remote composited (body + buttons) cropped cleanly for bottom-left HOME dock
-    wm_body = Image.open(os.path.join(PACK, "Home Menu", "tex1_96x328_ee403ba69fd45406_3.png")).convert("RGBA")
-    wm_btns = Image.open(os.path.join(PACK, "Home Menu", "tex1_96x328_c301ccbd274cdf02_2.png")).convert("RGBA")
+    # 4. Real HD Wii Remote composited + red Power dot
+    wm_body = Image.open(os.path.join(PACK, "Home Menu/tex1_96x328_ee403ba69fd45406_3.png")).convert("RGBA")
+    wm_btns = Image.open(os.path.join(PACK, "Home Menu/tex1_96x328_c301ccbd274cdf02_2.png")).convert("RGBA")
     wm_full = Image.alpha_composite(wm_body, wm_btns)
-    # Crop top 58% showing Power button, D-pad, A button (looks identical to Wii HOME Menu)
     crop_h = int(wm_full.height * 0.54)
     wm_crop = wm_full.crop((0, 0, wm_full.width, crop_h)).resize((104, 210), Image.Resampling.LANCZOS)
+    # Composite subtle real red indicator onto Power circle at top-left
+    pwr_dot = Image.open(os.path.join(PACK, "Mail/tex1_32x32_b7bd3ca2f7b59682_5.png")).convert("RGBA").resize(
+        (13, 13), Image.Resampling.LANCZOS
+    )
+    wm_crop.alpha_composite(pwr_dot, (15, 11))
     wm_crop.save(os.path.join(UI_DIR, "home_wiimote.png"), optimize=True)
 
-    # 5. Battery outline & single battery pip
-    bat_out = Image.open(os.path.join(PACK, "Home Menu", "tex1_48x24_dcbb9bc58922846d_0.png")).convert("RGBA")
-    bat_out = tint_alpha(bat_out, (195, 206, 224)).resize((54, 26), Image.Resampling.LANCZOS)
-    bat_out.save(os.path.join(UI_DIR, "home_bat_outline.png"), optimize=True)
+    # 5. Real P1..P4 sprites, Battery outline, Battery pip, and Rounded P1-P4 strip background
+    p_srcs = {
+        "home_p1.png": "Home Menu/tex1_48x24_68804bef73aac12f_0.png",
+        "home_p2.png": "Home Menu/tex1_48x24_fde325331170c432_0.png",
+        "home_p3.png": "Home Menu/tex1_48x24_022be454ae7b49c0_0.png",
+        "home_p4.png": "Home Menu/tex1_48x24_44ee03c9f3a5d9fa_0.png",
+    }
+    for out_name, rel in p_srcs.items():
+        pim = Image.open(os.path.join(PACK, rel)).convert("RGBA").resize((52, 26), Image.Resampling.LANCZOS)
+        pim.save(os.path.join(UI_DIR, out_name), optimize=True)
 
-    bat_pip = Image.open(os.path.join(PACK, "Home Menu", "tex1_16x16_405e40c23c32e007_0.png")).convert("RGBA")
-    bat_pip = tint_alpha(bat_pip, (230, 244, 255)).resize((8, 16), Image.Resampling.LANCZOS)
-    bat_pip.save(os.path.join(UI_DIR, "home_bat_pip.png"), optimize=True)
-    print("Built 1:1 authentic Wii HOME Menu assets")
+    bat_out = Image.open(os.path.join(PACK, "Home Menu/tex1_48x24_dcbb9bc58922846d_0.png")).convert("RGBA")
+    tint_alpha(bat_out, (204, 214, 230)).resize((54, 26), Image.Resampling.LANCZOS).save(
+        os.path.join(UI_DIR, "home_bat_outline.png"), optimize=True
+    )
+    bat_pip = Image.open(os.path.join(PACK, "Home Menu/tex1_16x16_405e40c23c32e007_0.png")).convert("RGBA")
+    tint_alpha(bat_pip, (230, 244, 255)).resize((8, 16), Image.Resampling.LANCZOS).save(
+        os.path.join(UI_DIR, "home_bat_pip.png"), optimize=True
+    )
+
+    # Rounded P1|P2|P3|P4 pill background (688x42) using Mail rounded mask tex1_16x16_253a73108d29235a_0 + thin rim
+    bar_w, bar_h = 688, 42
+    pbar = Image.new("RGBA", (bar_w, bar_h), (0, 0, 0, 0))
+    p_fill = Image.new("L", (bar_w, bar_h), 0)
+    c_tl = Image.open(os.path.join(PACK, "Mail/tex1_16x16_253a73108d29235a_0.png")).convert("RGBA").split()[3].resize(
+        (20, 20), Image.Resampling.LANCZOS
+    )
+    p_fill_d = ImageDraw.Draw(p_fill)
+    p_fill_d.rectangle([20, 1, bar_w - 21, bar_h - 2], fill=255)
+    p_fill_d.rectangle([1, 20, bar_w - 2, bar_h - 21], fill=255)
+    # Place 4 outward-facing rounded corners cleanly
+    p_fill.paste(c_tl, (1, 1))
+    p_fill.paste(c_tl.transpose(Image.Transpose.FLIP_LEFT_RIGHT), (bar_w - 21, 1))
+    p_fill.paste(c_tl.transpose(Image.Transpose.FLIP_TOP_BOTTOM), (1, bar_h - 21))
+    p_fill.paste(c_tl.transpose(Image.Transpose.FLIP_LEFT_RIGHT).transpose(Image.Transpose.FLIP_TOP_BOTTOM), (bar_w - 21, bar_h - 21))
+    body_bg = Image.new("RGBA", (bar_w, bar_h), (14, 16, 22, 255))
+    body_bg.putalpha(Image.fromarray((np.array(p_fill, dtype=np.float32) * 0.94).astype(np.uint8), mode="L"))
+    pbar.alpha_composite(body_bg)
+    p_rim_a = np.clip(np.array(dilate_mask(p_fill, 1), dtype=np.float32) - np.array(p_fill, dtype=np.float32), 0, 255).astype(np.uint8)
+    rim_img = Image.new("RGBA", (bar_w, bar_h), (168, 178, 194, 255))
+    rim_img.putalpha(Image.fromarray(p_rim_a, mode="L"))
+    pbar.alpha_composite(rim_img)
+    vline = tint_alpha(Image.open(os.path.join(PACK, "Mail/tex1_8x8_93c9a5a0806f8539_0.png")).convert("RGBA"), (140, 150, 166)).resize(
+        (2, bar_h - 8), Image.Resampling.BILINEAR
+    )
+    for col_i in range(1, 4):
+        pbar.alpha_composite(vline, (col_i * (bar_w // 4), 4))
+    pbar.save(os.path.join(UI_DIR, "home_pbar_bg.png"), optimize=True)
+    print("Built 100% real-asset 3-sliced Wii HOME Menu pack")
 
 
 def import_preview_tv_frame():
@@ -448,33 +445,169 @@ def import_sd_buttons():
 
 
 def import_options_cards():
-    """Import real HD Wii Options glossy square cards: Data Management & Wii Settings."""
-    pairs = [
-        ("Settings/tex1_256x200_23ed8b3add6249b4_5.png", "opt_data_mgmt.png", "Data Management"),
-        ("Settings/tex1_256x200_3494014ede6cfb3a_5.png", "opt_wii_settings.png", "Wii Settings"),
+    """Import real HD Wii Options & Data Management square cards with 2x supersampled bottom labels."""
+    cards = [
+        ("Settings/tex1_256x200_23ed8b3add6249b4_5.png", "opt_data_mgmt.png", "Data Management", (340, 266)),
+        ("Settings/tex1_256x200_3494014ede6cfb3a_5.png", "opt_wii_settings.png", "Wii Settings", (340, 266)),
+        ("Settings/tex1_256x200_e5bee546436a556c_5.png", "dm_card_channels.png", "Channels / Games", (320, 250)),
+        ("Settings/tex1_256x200_2417f8fb14fd6bc7_5.png", "dm_card_savedata.png", "Save Data & Mii", (320, 250)),
+        ("Settings/tex1_256x200_fb26099f711540ce_5.png", "dm_card_nand.png", "BYO-NAND", (320, 250)),
     ]
-    W, H = 340, 266
-    font = load_font(38, bold=True)
-    for rel, out_name, label in pairs:
-        src = Image.open(os.path.join(PACK, rel)).convert("RGBA").resize((324, 252), Image.Resampling.LANCZOS)
+    font = load_font(36, bold=True)
+    for rel, out_name, label, (W, H) in cards:
+        src2 = Image.open(os.path.join(PACK, rel)).convert("RGBA").resize(
+            (W * 2 - 32, H * 2 - 28), Image.Resampling.LANCZOS
+        )
         canvas = Image.new("RGBA", (W * 2, H * 2), (0, 0, 0, 0))
-        src2 = src.resize((648, 504), Image.Resampling.LANCZOS)
         sh = Image.new("RGBA", src2.size, (26, 36, 52, 255))
-        sh.putalpha(Image.fromarray((np.array(src2.split()[3], dtype=np.float32) * 0.30).astype(np.uint8), mode="L"))
+        sh.putalpha(Image.fromarray((np.array(src2.split()[3], dtype=np.float32) * 0.28).astype(np.uint8), mode="L"))
         canvas.alpha_composite(sh.filter(ImageFilter.GaussianBlur(7.0)), (16, 20))
         canvas.alpha_composite(src2, (16, 10))
-        # Draw clean Wii label in the bottom white strip (around y=84% of card)
         dr = ImageDraw.Draw(canvas)
         bbox = dr.textbbox((0, 0), label, font=font)
         tw = bbox[2] - bbox[0]
-        dr.text(((W * 2 - tw) // 2, 424), label, font=font, fill=(92, 102, 118, 255))
+        dr.text(((W * 2 - tw) // 2, int(H * 2 * 0.79)), label, font=font, fill=(88, 98, 114, 255))
         canvas.resize((W, H), Image.Resampling.LANCZOS).save(os.path.join(UI_DIR, out_name), optimize=True)
-    print("Imported real Wii Options square cards")
+    print("Imported real Wii Options & Data Management square cards")
+
+
+def nine_slice_card(src_im: Image.Image, out_w: int, out_h: int,
+                    border: int = 36) -> Image.Image:
+    """Scale a rounded HD Wii card via 9-slice so corners stay sharp and uniform."""
+    sw, sh = src_im.size
+    b = min(border, sw // 3, sh // 3)
+    out = Image.new("RGBA", (out_w, out_h), (0, 0, 0, 0))
+    mw = max(1, out_w - 2 * b)
+    mh = max(1, out_h - 2 * b)
+
+    # 4 corners
+    out.paste(src_im.crop((0, 0, b, b)), (0, 0))
+    out.paste(src_im.crop((sw - b, 0, sw, b)), (out_w - b, 0))
+    out.paste(src_im.crop((0, sh - b, b, sh)), (0, out_h - b))
+    out.paste(src_im.crop((sw - b, sh - b, sw, sh)), (out_w - b, out_h - b))
+    # 4 edges + center
+    out.paste(src_im.crop((b, 0, sw - b, b)).resize((mw, b), Image.Resampling.BILINEAR), (b, 0))
+    out.paste(src_im.crop((b, sh - b, sw - b, sh)).resize((mw, b), Image.Resampling.BILINEAR), (b, out_h - b))
+    out.paste(src_im.crop((0, b, b, sh - b)).resize((b, mh), Image.Resampling.BILINEAR), (0, b))
+    out.paste(src_im.crop((sw - b, b, sw, sh - b)).resize((b, mh), Image.Resampling.BILINEAR), (out_w - b, b))
+    out.paste(src_im.crop((b, b, sw - b, sh - b)).resize((mw, mh), Image.Resampling.BILINEAR), (b, b))
+    return out
+
+
+def three_slice_horiz(src_im: Image.Image, out_w: int, out_h: int, cap_px: int = 36) -> Image.Image:
+    """Resize src_im to out_h height first, then 3-slice horizontally to out_w so corners & bevel never distort."""
+    sh = max(1, int(round(src_im.width * (out_h / src_im.height))))
+    s = src_im.resize((sh, out_h), Image.Resampling.LANCZOS)
+    c = min(cap_px, sh // 3)
+    mw = max(1, out_w - 2 * c)
+    out = Image.new("RGBA", (out_w, out_h), (0, 0, 0, 0))
+    out.paste(s.crop((0, 0, c, out_h)), (0, 0))
+    out.paste(s.crop((c, 0, sh - c, out_h)).resize((mw, out_h), Image.Resampling.BILINEAR), (c, 0))
+    out.paste(s.crop((sh - c, 0, sh, out_h)), (c + mw, 0))
+    return out
+
+
+def build_wii_dialogs_and_pills():
+    """Assemble ALL Wii system dialogs, pills, headers, and Settings chrome directly from real HD slices."""
+    # 1. Authentic Wii pure-white dialog card (960x380) via 9-slicing Mail/tex1_144x96_63f0c7c0b49bcccf_5.png
+    raw_card = Image.open(os.path.join(PACK, "Mail/tex1_144x96_63f0c7c0b49bcccf_5.png")).convert("RGBA")
+    card_s = nine_slice_card(raw_card, 940, 360, border=42)
+    mask_d = card_s.split()[3]
+    rim_d = dilate_mask(mask_d, 2)
+    rim_a = np.clip(np.array(rim_d, dtype=np.float32) - np.array(mask_d, dtype=np.float32), 0, 255).astype(np.uint8)
+    cyan_rim = Image.new("RGBA", card_s.size, (72, 196, 250, 255))
+    cyan_rim.putalpha(Image.fromarray(rim_a, mode="L"))
+    dlg = Image.new("RGBA", (960, 380), (0, 0, 0, 0))
+    sh_d = Image.new("RGBA", card_s.size, (26, 36, 54, 255))
+    sh_d.putalpha(Image.fromarray((np.array(mask_d, dtype=np.float32) * 0.22).astype(np.uint8), mode="L"))
+    dlg.alpha_composite(sh_d.filter(ImageFilter.GaussianBlur(4.0)), (10, 12))
+    dlg.alpha_composite(card_s, (10, 8))
+    dlg.alpha_composite(cyan_rim, (10, 8))
+    dlg.save(os.path.join(UI_DIR, "wii_dialog_box.png"), optimize=True)
+
+    # 2. Authentic Wii System Pills (pill_white, pill_hover, pill_blue -> 480x120)
+    # Built from REAL Home Menu glossy 3-slice textures + real cyan Wii outline
+    l_cls = os.path.join(PACK, "Home Menu/tex1_32x80_5137256e1786ee66_3.png")
+    m_cls = os.path.join(PACK, "Home Menu/tex1_8x80_dcbd62f76ed4f301_3.png")
+    r_cls = os.path.join(PACK, "Home Menu/tex1_32x80_b1ec4bfa42e829cd_3.png")
+    for out_name, tint, border_col, glow in [
+        ("pill_white.png", (244, 248, 254), (72, 196, 250), None),
+        ("pill_blue.png",  (222, 240, 255), (54, 188, 248), None),
+        ("pill_hover.png", (234, 246, 255), (58, 198, 255), (58, 194, 255)),
+    ]:
+        p_im = three_slice_capsule(l_cls, m_cls, r_cls, 480, 120, tint_rgb=tint, glow_rgb=glow, pad=10)
+        # Apply crisp 2px Wii sky-blue rim along outer alpha silhouette
+        am = p_im.split()[3]
+        inner_am = am.filter(ImageFilter.MinFilter(5))
+        rim_mask = np.clip(np.array(am, dtype=np.float32) - np.array(inner_am, dtype=np.float32), 0, 255).astype(np.uint8)
+        rim_layer = Image.new("RGBA", (480, 120), (*border_col, 255))
+        rim_layer.putalpha(Image.fromarray((rim_mask * 0.90).astype(np.uint8), mode="L"))
+        Image.alpha_composite(p_im, rim_layer).save(os.path.join(UI_DIR, out_name), optimize=True)
+
+    # 3. Real Wii Toast Capsule (480x58) from same real HD cyan-rimmed pill + blue Mail orb
+    toast_pill = Image.open(os.path.join(UI_DIR, "pill_white.png")).convert("RGBA").resize((480, 58), Image.Resampling.LANCZOS)
+    orb = Image.open(os.path.join(PACK, "Mail/tex1_32x32_b7bd3ca2f7b59682_5.png")).convert("RGBA").resize((18, 18), Image.Resampling.LANCZOS)
+    o_arr = np.array(orb, dtype=np.float32)
+    blue_orb = np.zeros_like(o_arr)
+    blue_orb[..., 0] = np.clip(o_arr[..., 2] * 0.65 + 24, 0, 255)
+    blue_orb[..., 1] = np.clip(o_arr[..., 0] * 0.72 + 12, 0, 255)
+    blue_orb[..., 2] = np.clip(o_arr[..., 0] * 0.98 + 20, 0, 255)
+    blue_orb[..., 3] = o_arr[..., 3]
+    toast_pill.alpha_composite(Image.fromarray(blue_orb.astype(np.uint8), mode="RGBA"), (22, 20))
+    toast_pill.save(os.path.join(UI_DIR, "wii_toast_box.png"), optimize=True)
+
+    # 4. Real Wii Settings Horizontal Bars (800x92), Folder Tab (460x68), & Dark Header/Footer Chrome
+    s_idle = Image.open(os.path.join(PACK, "Settings/tex1_168x56_5eb9f59f94b66ebc_5.png")).convert("RGBA")
+    s_hov = Image.open(os.path.join(PACK, "Settings/tex1_168x56_7423d34892b943b3_5.png")).convert("RGBA")
+    s_dark = Image.open(os.path.join(PACK, "Settings/tex1_168x56_ccde099313b733fb_5.png")).convert("RGBA")
+    s_tab = Image.open(os.path.join(PACK, "Settings/tex1_280x40_4af6912fdbf3086b_5.png")).convert("RGBA")
+
+    three_slice_horiz(s_idle, 800, 92, cap_px=42).save(os.path.join(UI_DIR, "settings_bar_idle.png"), optimize=True)
+    three_slice_horiz(s_hov, 800, 92, cap_px=42).save(os.path.join(UI_DIR, "settings_bar_hover.png"), optimize=True)
+    three_slice_horiz(s_tab, 460, 72, cap_px=72).save(os.path.join(UI_DIR, "settings_hdr_tab.png"), optimize=True)
+    s_dark_hdr = s_dark.crop((32, 0, s_dark.width - 32, s_dark.height)).resize((1280, 88), Image.Resampling.BILINEAR)
+    s_dark_ftr = s_dark_hdr.transpose(Image.Transpose.FLIP_TOP_BOTTOM).resize((1280, 132), Image.Resampling.BILINEAR)
+    s_dark_hdr.save(os.path.join(UI_DIR, "settings_dark_hdr.png"), optimize=True)
+    s_dark_ftr.save(os.path.join(UI_DIR, "settings_dark_ftr.png"), optimize=True)
+
+    # 5. Real Metallic Wii Header (1280x96) & Footer (1280x136) for Wii Options & Subscreens
+    cyan_line = Image.open(os.path.join(PACK, "Wii Menu/tex1_256x64_6de8f68a84c8d2e6_0.png")).convert("RGBA")
+    # Extract bottom flat cyan rim slice for crisp horizontal Wii accent border
+    flat_cyan = cyan_line.crop((cyan_line.width - 64, 460, cyan_line.width, 476)).resize((1280, 4), Image.Resampling.BILINEAR)
+    hdr_grad = np.zeros((96, 1280, 4), dtype=np.uint8)
+    hy = np.linspace(234, 218, 92)[:, None]
+    hdr_grad[:92, :, 0] = hy
+    hdr_grad[:92, :, 1] = np.clip(hy + 4, 0, 255)
+    hdr_grad[:92, :, 2] = np.clip(hy + 10, 0, 255)
+    hdr_grad[:92, :, 3] = 255
+    hdr_im = Image.fromarray(hdr_grad, mode="RGBA")
+    hdr_im.alpha_composite(flat_cyan, (0, 88))
+    hdr_im.save(os.path.join(UI_DIR, "wii_header_bar.png"), optimize=True)
+
+    ftr_grad = np.zeros((136, 1280, 4), dtype=np.uint8)
+    fy = np.linspace(214, 198, 132)[:, None]
+    ftr_grad[4:, :, 0] = fy
+    ftr_grad[4:, :, 1] = np.clip(fy + 5, 0, 255)
+    ftr_grad[4:, :, 2] = np.clip(fy + 12, 0, 255)
+    ftr_grad[4:, :, 3] = 255
+    ftr_im = Image.fromarray(ftr_grad, mode="RGBA")
+    ftr_im.alpha_composite(flat_cyan, (0, 0))
+    ftr_im.save(os.path.join(UI_DIR, "wii_footer_bar.png"), optimize=True)
+
+    # 6. Volume +/- buttons from real Wii Menu textures
+    Image.open(os.path.join(PACK, "Wii Menu/tex1_80x80_4055fe3dbcf49db8_5.png")).convert("RGBA").resize(
+        (72, 72), Image.Resampling.LANCZOS
+    ).save(os.path.join(UI_DIR, "btn_plus.png"), optimize=True)
+    Image.open(os.path.join(PACK, "Wii Menu/tex1_80x80_e3e46a4910c71c68_5.png")).convert("RGBA").resize(
+        (72, 72), Image.Resampling.LANCZOS
+    ).save(os.path.join(UI_DIR, "btn_minus.png"), optimize=True)
+
+    print("Built 100% real-asset Wii dialogs, pills, headers, and Settings chrome")
 
 
 def import_mail_cards():
-    """Import real HD Wii Memo Card (420x440)."""
-    memo_src = os.path.join(PACK, "Mail/tex1_192x176_8c43bc2b16473_0.png")
+    """Import ALL real HD Mail Board cards, sealed envelope card, buttons, and corkboard pushpin."""
+    memo_src = os.path.join(PACK, "Mail/tex1_192x176_8c43bc2b16473718_5.png")
     if not os.path.isfile(memo_src):
         cands = glob.glob(os.path.join(PACK, "Mail/tex1_192x176_*8c43*.png"))
         if cands:
@@ -487,7 +620,32 @@ def import_mail_cards():
         canvas.alpha_composite(sh.filter(ImageFilter.GaussianBlur(4.0)), (9, 10))
         canvas.alpha_composite(im, (8, 6))
         canvas.save(os.path.join(UI_DIR, "msg_memo_card.png"), optimize=True)
-    print("Imported real HD msg_memo_card.png")
+
+    # Real Message Envelope Card (740x86): 3-slice scaled height-matched Mail card + real Wii sealed envelope on left
+    card_bg = three_slice_horiz(
+        Image.open(os.path.join(PACK, "Mail/tex1_144x96_63f0c7c0b49bcccf_5.png")).convert("RGBA"),
+        740, 86, cap_px=28
+    )
+    env_icon = Image.open(os.path.join(PACK, "Mail/tex1_144x96_980a0386a8fdc5b7_14.png")).convert("RGBA").resize(
+        (78, 52), Image.Resampling.LANCZOS
+    )
+    card_bg.alpha_composite(env_icon, (18, 17))
+    card_bg.save(os.path.join(UI_DIR, "msg_envelope_card.png"), optimize=True)
+
+    # Real circular Message Board action buttons & red pushpin
+    Image.open(os.path.join(PACK, "Mail/tex1_80x80_14d6559a13b4b179_5.png")).convert("RGBA").resize(
+        (96, 96), Image.Resampling.LANCZOS
+    ).save(os.path.join(UI_DIR, "msg_btn_wii.png"), optimize=True)
+    Image.open(os.path.join(PACK, "Mail/tex1_64x64_8f465a467d02ae05_5.png")).convert("RGBA").resize(
+        (80, 80), Image.Resampling.LANCZOS
+    ).save(os.path.join(UI_DIR, "msg_btn_cal.png"), optimize=True)
+    Image.open(os.path.join(PACK, "Mail/tex1_64x64_0ed5018c3cc471dd_5.png")).convert("RGBA").resize(
+        (80, 80), Image.Resampling.LANCZOS
+    ).save(os.path.join(UI_DIR, "msg_btn_memo.png"), optimize=True)
+    Image.open(os.path.join(PACK, "Mail/tex1_32x32_b7bd3ca2f7b59682_5.png")).convert("RGBA").resize(
+        (26, 26), Image.Resampling.LANCZOS
+    ).save(os.path.join(UI_DIR, "msg_pin_red.png"), optimize=True)
+    print("Imported real HD Mail cards, envelope, pushpin, and circular dock buttons")
 
 
 def build_clean_banners_and_sprites():
@@ -651,6 +809,7 @@ def main():
     import_discs()
     import_sd_buttons()
     import_options_cards()
+    build_wii_dialogs_and_pills()
     import_mail_cards()
     build_clean_banners_and_sprites()
     total = sum(os.path.getsize(os.path.join(UI_DIR, f)) for f in os.listdir(UI_DIR) if f.endswith(".png"))

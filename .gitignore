@@ -7,4 +7,11 @@ shell/assets/raw/
 *.ppm
 *.png
 shell/build/
+games/*.iso
+games/*.rvz
+games/*.wbfs
+games/*.gcm
+games/*.dol
+games/*.elf
+games/*.wad
 .DS_Store
