@@ -5,6 +5,7 @@
 #include <SDL.h>
 
 void sys_set_window(SDL_Window *win);
+void sys_set_pad_ref(SDL_GameController **pad_ref);
 void sys_refresh_status(AppState *app);
 void sys_scan_games(AppState *app);
 void sys_scan_wifi(AppState *app);

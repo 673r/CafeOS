@@ -19,17 +19,21 @@ mkdir -p "$OUT_DIR" "$WORK_DIR"
 rm -rf "$ROOTFS_DIR"
 mkdir -p "$ROOTFS_DIR"
 
-# 1. Compile cafeos-shell and cafe-iosd
-echo "[CafeOS Build] Compiling cafeos-shell and cafe-iosd..."
+# 1. Compile cafeos-shell, cafe-iosd, and cafeos-gpu-probe
+echo "[CafeOS Build] Compiling cafeos-shell, cafe-iosd, cafeos-gpu-probe, and pad tools..."
 make -C "$WORKSPACE/shell" clean all
 make -C "$WORKSPACE/services/cafe-iosd" clean all
+mkdir -p "$WORKSPACE/os/tools/build"
+gcc -O2 -Wall -Wextra -o "$WORKSPACE/os/tools/build/cafeos-gpu-probe" "$WORKSPACE/os/tools/cafeos-gpu-probe.c"
+gcc -O2 -Wall -Wextra -o "$WORKSPACE/os/tools/build/cafeos-pad-bridge" "$WORKSPACE/os/tools/cafeos-pad-bridge.c"
+gcc -O2 -Wall -Wextra -o "$WORKSPACE/os/tools/build/cafeos-pad-probe" "$WORKSPACE/os/tools/cafeos-pad-probe.c" $(pkg-config --cflags --libs sdl2)
 
 # 2. Bootstrap minimal Debian appliance rootfs
 KERNEL_PKG="linux-image-$TARGET_ARCH"
 BASE_PKGS=(
     systemd systemd-sysv libpam-systemd dbus udev kmod initramfs-tools
     "$KERNEL_PKG" sudo locales iproute2
-    cage seatd libgl1-mesa-dri libegl-mesa0 libsdl2-2.0-0 libsdl2-ttf-2.0-0
+    cage seatd libgl1-mesa-dri libegl-mesa0 mesa-vulkan-drivers libsdl2-2.0-0 libsdl2-ttf-2.0-0
     fonts-dejavu-core
     pipewire pipewire-alsa wireplumber alsa-utils
     bluez network-manager udisks2
@@ -58,7 +62,10 @@ fi
 echo "[CafeOS Build] Installing cafeos-shell, cafe-iosd, UI assets, and rootfs overlay..."
 install -D -m 0755 "$WORKSPACE/shell/build/cafeos-shell" "$ROOTFS_DIR/usr/bin/cafeos-shell"
 install -D -m 0755 "$WORKSPACE/services/cafe-iosd/build/cafe-iosd" "$ROOTFS_DIR/usr/bin/cafe-iosd"
-mkdir -p "$ROOTFS_DIR/usr/share/cafeos/ui"
+install -D -m 0755 "$WORKSPACE/os/tools/build/cafeos-gpu-probe" "$ROOTFS_DIR/usr/bin/cafeos-gpu-probe"
+install -D -m 0755 "$WORKSPACE/os/tools/build/cafeos-pad-bridge" "$ROOTFS_DIR/usr/bin/cafeos-pad-bridge"
+install -D -m 0755 "$WORKSPACE/os/tools/build/cafeos-pad-probe" "$ROOTFS_DIR/usr/bin/cafeos-pad-probe"
+mkdir -p "$ROOTFS_DIR/usr/share/cafeos/ui" "$ROOTFS_DIR/usr/share/cafeos/shaders"
 cp -a "$WORKSPACE/shell/assets/ui/"*.png "$ROOTFS_DIR/usr/share/cafeos/ui/"
 cp -a "$WORKSPACE/os/rootfs-overlay/." "$ROOTFS_DIR/"
 chmod 0755 "$ROOTFS_DIR/usr/local/bin/cafeos-session.sh" "$ROOTFS_DIR/usr/local/bin/cafeos-sysctl.sh"
@@ -102,6 +109,7 @@ chown -R cafeos:cafeos /var/lib/cafeos
 
 systemctl mask getty@tty1.service || true
 systemctl enable cafe-iosd.service || true
+systemctl enable cafeos-pad-bridge.service || true
 systemctl enable cafeos-shell.service
 systemctl enable NetworkManager.service || true
 systemctl enable bluetooth.service || true

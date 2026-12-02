@@ -1,0 +1,18 @@
+[Unit]
+Description=CafeOS DualShock Host-to-Guest Input Bridge
+After=systemd-modules-load.service local-fs.target
+
+[Service]
+Type=simple
+ExecStartPre=-/sbin/modprobe -q uinput
+ExecStartPre=-/sbin/modprobe -q hid-playstation
+ExecStartPre=-/sbin/modprobe -q hid-sony
+ExecStartPre=-/sbin/modprobe -q hid-nintendo
+ExecStartPre=-/sbin/modprobe -q xpad
+ExecStartPre=-/sbin/modprobe -q joydev
+ExecStart=/usr/bin/cafeos-pad-bridge
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

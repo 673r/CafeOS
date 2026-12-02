@@ -27,6 +27,8 @@ typedef enum {
     SCREEN_SETTINGS,
     SCREEN_SETUP,
     SCREEN_MESSAGES,
+    SCREEN_SHOP,
+    SCREEN_SHOP_APP,
     SCREEN_HOME_MENU,
     SCREEN_ERROR_DISPLAY
 } ScreenId;
@@ -36,10 +38,17 @@ typedef enum {
     CHAN_DISC,
     CHAN_MII,
     CHAN_PHOTO,
+    CHAN_SHOP,
     CHAN_LIBRARY,
     CHAN_WIIMOTE,
     CHAN_NAND,
     CHAN_SETTINGS,
+    CHAN_FORECAST,
+    CHAN_NEWS,
+    CHAN_VOTES,
+    CHAN_INTERNET,
+    CHAN_CHECKMII,
+    CHAN_HBC,
     CHAN_GAME
 } ChannelType;
 
@@ -102,7 +111,7 @@ typedef struct {
     int settings_page;      /* 0..1 for 2x2 Wii Settings tiles */
     int settings_tab;       /* -1 = tile menu, 0..7 = detail panel */
     int data_tab;           /* 0..2 in Data Management */
-    int setup_step;         /* 0..3 in Initial Setup Wizard */
+    int setup_step;         /* 0..10 in authentic Out-of-the-Box Wii Setup */
     int library_scroll;
     int library_selected;
     int messages_scroll;
@@ -113,11 +122,40 @@ typedef struct {
     bool sfx_sound;
     bool bt_passthrough;
     bool widescreen_16_9;
+    int upscaler_mode;      /* 0=OFF (Max FPS), 1=CAS Sharp, 2=Ultra (AA+CAS) */
     bool setup_done;
     int active_profile;
     int language_idx;
     char console_name[32];
     char nand_path[512];
+    int wii_points;
+    uint32_t shop_installed_mask;
+    bool sensor_bar_above;
+    int country_idx;
+    bool parental_enabled;
+
+    /* Out-of-the-box Setup runtime state */
+    int setup_year;
+    int setup_month;
+    int setup_day;
+    int setup_hour;
+    int setup_minute;
+    int country_scroll;
+    bool setup_kb_open;
+    bool setup_kb_shift;
+    bool setup_kb_caps;
+    bool setup_widescreen_modal;
+    float setup_intro_timer;
+
+    /* Wii Shop Channel runtime state */
+    int shop_view;          /* 0=Splash, 1=Home, 2=Wii Channels, 3=WiiWare, 4=Detail, 5=Add Points, 6=Account */
+    int shop_selected_item; /* 0..5 catalog item index */
+    float shop_download_anim;
+    int shop_downloading_id;
+    int shop_app_id;        /* 0..5 opened downloadable channel */
+    int vote_choice[3];     /* Everybody Votes poll answers (-1=unvoted, 0/1) */
+    float boot_clock_fade;  /* 0=Wii Menu wordmark, 1=7-segment clock */
+    bool pad_connected;
 
     /* Runtime data */
     ChannelSlot channels[MAX_CHANNELS];
@@ -170,9 +208,14 @@ typedef struct {
     float zoom_origin_w;
     float zoom_origin_h;
 
-    /* Wii Menu horizontal page slide */
+    /* Wii Menu horizontal page slide & Settings slide */
     float page_slide_x;
     int prev_page;
+    float settings_slide_x;
+    int prev_settings_page;
+    float click_flash_timer;
+    int click_flash_id;
+    uint32_t health_start_tick;
 
     /* Wii HOME Menu slide-in/out overlay */
     float home_anim;
@@ -205,5 +248,8 @@ void state_rebuild_channels(AppState *app);
 void state_set_toast(AppState *app, const char *msg, uint32_t duration_ms);
 void state_show_error(AppState *app, const char *code, const char *title, const char *body);
 void state_step_animations(AppState *app, float dt);
+int state_shop_price(int id);
+const char *state_shop_title(int id);
+const char *state_shop_desc(int id);
 
 #endif

@@ -29,6 +29,19 @@ typedef struct {
     SDL_Texture *btn_sd_card_hover;
     SDL_Texture *btn_home_pill;
     SDL_Texture *btn_home_pill_hover;
+    SDL_Texture *btn_plus_bubble;
+    SDL_Texture *btn_minus_bubble;
+    SDL_Texture *bg_wii_dark_scanlines;
+    SDL_Texture *settings_pill_idle;
+    SDL_Texture *settings_pill_hover;
+    SDL_Texture *pill_back_idle;
+    SDL_Texture *pill_back_hover;
+    SDL_Texture *library_card_idle;
+    SDL_Texture *library_card_hover;
+    SDL_Texture *status_strip;
+    SDL_Texture *shop_bag_hero;
+    SDL_Texture *shop_cards[4];
+    SDL_Texture *photo_cards[3];
     SDL_Texture *bubble_data_mgmt;
     SDL_Texture *bubble_wii_settings;
     SDL_Texture *opt_data_mgmt;
@@ -87,14 +100,44 @@ typedef struct {
     SDL_Texture *clock_pm;
     SDL_Texture *mii_faces[3];
     SDL_Texture *hbc_wave;
+    SDL_Texture *wii_logo_white;
+    SDL_Texture *dm_hdr_tab;
+    SDL_Texture *disc_silver;
+    SDL_Texture *shop_logo;
+    SDL_Texture *shop_bg_cards;
+    SDL_Texture *btn_start_disabled;
+    SDL_Texture *pill_shop_idle;
+    SDL_Texture *pill_shop_hover;
+
+    /* 4K Out-of-the-Box Wii Setup & Virtual Keyboard assets */
+    SDL_Texture *setup_welcome_wiimote;
+    SDL_Texture *setup_lang_intro;
+    SDL_Texture *setup_arrow_up;
+    SDL_Texture *setup_arrow_down;
+    SDL_Texture *kb_key_idle;
+    SDL_Texture *kb_key_wide;
+    SDL_Texture *kb_btn_cyan;
+    SDL_Texture *kb_icon_bksp;
+    SDL_Texture *kb_icon_shift;
+    SDL_Texture *kb_icon_enter;
 
     /* Channel Banners (768x396) */
     SDL_Texture *banner_disc;
     SDL_Texture *banner_mii;
     SDL_Texture *banner_photo;
+    SDL_Texture *banner_shop;
     SDL_Texture *banner_library;
     SDL_Texture *banner_wiimote;
     SDL_Texture *banner_nand;
+    SDL_Texture *banner_forecast;
+    SDL_Texture *banner_news;
+    SDL_Texture *banner_votes;
+    SDL_Texture *banner_internet;
+    SDL_Texture *banner_checkmii;
+    SDL_Texture *banner_hbc;
+    SDL_Texture *banner_mkw;
+    SDL_Texture *banner_absw;
+    SDL_Texture *banner_game_generic;
 } UIAssets;
 
 void assets_load(SDL_Renderer *r, UIAssets *a);

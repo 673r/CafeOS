@@ -10,7 +10,15 @@ OUT_DIR="$CAFEOS_ROOT/build/out/$ARCH"
 GAMES_DIR="$CAFEOS_ROOT/games"
 mkdir -p "$GAMES_DIR"
 HOST_CPUS="$(sysctl -n hw.ncpu 2>/dev/null || echo 4)"
-DEFAULT_SMP=$((HOST_CPUS > 6 ? 6 : (HOST_CPUS > 2 ? HOST_CPUS - 1 : 2)))
+if [ "$HOST_CPUS" -ge 10 ]; then
+    DEFAULT_SMP=8
+elif [ "$HOST_CPUS" -gt 6 ]; then
+    DEFAULT_SMP=6
+elif [ "$HOST_CPUS" -gt 2 ]; then
+    DEFAULT_SMP=$((HOST_CPUS - 1))
+else
+    DEFAULT_SMP=2
+fi
 QEMU_SMP="${QEMU_SMP:-$DEFAULT_SMP}"
 QEMU_MEM="${QEMU_MEM:-4096}"
 HEADLESS_VERIFY=0
@@ -33,12 +41,34 @@ if [ ! -d "$OUT_DIR" ]; then
     exit 1
 fi
 
+PAD_HOST_SRC="$CAFEOS_ROOT/tools/cafeos-pad-host.swift"
+PAD_HOST_BIN="$OUT_DIR/cafeos-pad-host"
+PAD_HOST_LOG="$OUT_DIR/qemu-pad-host.log"
+
+ensure_pad_host() {
+    if [ ! -f "$PAD_HOST_SRC" ]; then
+        return 0
+    fi
+    if ! command -v swiftc >/dev/null 2>&1; then
+        echo "[CafeOS QEMU] WARN: swiftc not found; skipping host DualShock bridge." >&2
+        return 0
+    fi
+    if [ ! -x "$PAD_HOST_BIN" ] || [ "$PAD_HOST_SRC" -nt "$PAD_HOST_BIN" ]; then
+        echo "[CafeOS QEMU] Compiling cafeos-pad-host..."
+        swiftc -O -framework GameController -framework Foundation -o "$PAD_HOST_BIN" "$PAD_HOST_SRC"
+    fi
+    pkill -f "$PAD_HOST_BIN" >/dev/null 2>&1 || true
+    nohup "$PAD_HOST_BIN" >"$PAD_HOST_LOG" 2>&1 &
+    sleep 0.3
+}
+
 run_qmp_verify() {
     local qmp_sock="$1"
     local serial_log="$2"
     local boot_ppm="$OUT_DIR/verify-boot.ppm"
     local menu_ppm="$OUT_DIR/verify-menu.ppm"
     local preview_ppm="$OUT_DIR/verify-preview.ppm"
+    local shop_ppm="$OUT_DIR/verify-shop.ppm"
     local options_ppm="$OUT_DIR/verify-options.ppm"
     local datamgmt_ppm="$OUT_DIR/verify-datamgmt.ppm"
     local library_ppm="$OUT_DIR/verify-library.ppm"
@@ -65,10 +95,10 @@ run_qmp_verify() {
     fi
 
     sleep 2
-    python3 - "$qmp_sock" "$boot_ppm" "$menu_ppm" "$preview_ppm" "$options_ppm" "$datamgmt_ppm" "$library_ppm" "$settings_ppm" "$home_ppm" "$game_ppm" "$ingame_home_ppm" "$return_menu_ppm" <<'PYEOF'
+    python3 - "$qmp_sock" "$OUT_DIR" "$boot_ppm" "$menu_ppm" "$preview_ppm" "$shop_ppm" "$options_ppm" "$datamgmt_ppm" "$library_ppm" "$settings_ppm" "$home_ppm" "$game_ppm" "$ingame_home_ppm" "$return_menu_ppm" <<'PYEOF'
 import json, socket, sys, time
 
-sock_path, boot_ppm, menu_ppm, preview_ppm, options_ppm, datamgmt_ppm, library_ppm, settings_ppm, home_ppm, game_ppm, ingame_home_ppm, return_menu_ppm = sys.argv[1:13]
+sock_path, out_dir, boot_ppm, menu_ppm, preview_ppm, shop_ppm, options_ppm, datamgmt_ppm, library_ppm, settings_ppm, home_ppm, game_ppm, ingame_home_ppm, return_menu_ppm = sys.argv[1:15]
 
 s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
 s.settimeout(10)
@@ -117,15 +147,61 @@ def click_abs(x, y):
 
 recv_msg()
 cmd("qmp_capabilities")
+
+# Out-of-the-Box Nintendo Wii Setup Flow (fresh console first boot)
+cmd("screendump", {"filename": f"{out_dir}/verify-setup-welcome.ppm"})
+time.sleep(0.3)
+cmd("send-key", {"keys": [{"type": "qcode", "data": "ret"}]}) # Step 0 -> Step 1 intro
+time.sleep(1.7) # auto-advance Step 1 -> Step 2 Language
+move_abs(640, 173)
+time.sleep(0.25)
+cmd("screendump", {"filename": f"{out_dir}/verify-setup-lang.ppm"})
+click_abs(1033, 643) # Language Confirm -> Step 3 Sensor Bar
+time.sleep(0.35)
+move_abs(640, 258)
+time.sleep(0.2)
+cmd("screendump", {"filename": f"{out_dir}/verify-setup-sensor.ppm"})
+click_abs(1033, 643) # Sensor Bar Confirm -> Step 4 Date
+time.sleep(0.35)
+move_abs(640, 228)
+time.sleep(0.2)
+cmd("screendump", {"filename": f"{out_dir}/verify-setup-date.ppm"})
+click_abs(1033, 643) # Date Confirm -> Step 5 Time
+time.sleep(0.35)
+click_abs(1033, 643) # Time Confirm -> Step 6 Widescreen
+time.sleep(0.35)
+click_abs(1033, 643) # Widescreen Confirm -> opens 16:9 modal
+time.sleep(0.35)
+click_abs(640, 495) # Widescreen Modal OK -> Step 7 Nickname
+time.sleep(0.35)
+click_abs(640, 330) # Open 4K Wii QWERTY Keyboard
+time.sleep(0.35)
+move_abs(500, 312)
+time.sleep(0.2)
+cmd("screendump", {"filename": f"{out_dir}/verify-setup-keyboard.ppm"})
+click_abs(1026, 647) # Keyboard OK -> close keyboard
+time.sleep(0.35)
+click_abs(1033, 643) # Nickname Confirm -> Step 8 Country
+time.sleep(0.35)
+click_abs(1033, 643) # Country OK -> Step 9 Parental Controls
+time.sleep(0.35)
+click_abs(960, 643) # Parental No -> Step 10 Burn-in Reduction
+time.sleep(0.35)
+move_abs(640, 643)
+time.sleep(0.2)
+cmd("screendump", {"filename": f"{out_dir}/verify-setup-burnin.ppm"})
+click_abs(640, 643) # Burn-in OK -> Health & Safety Screen
+time.sleep(0.9)
+
 cmd("screendump", {"filename": boot_ppm})
 time.sleep(0.4)
 cmd("send-key", {"keys": [{"type": "qcode", "data": "ret"}]})
-time.sleep(1.0)
+time.sleep(2.4)
 move_abs(640, 390)
-time.sleep(0.6)
+time.sleep(0.5)
 cmd("screendump", {"filename": menu_ppm})
 time.sleep(0.3)
-click_abs(228, 106) # Disc Channel
+click_abs(234, 128) # Disc Channel (Slot 0)
 time.sleep(0.9)
 move_abs(640, 390)
 time.sleep(0.3)
@@ -133,30 +209,40 @@ cmd("screendump", {"filename": preview_ppm})
 time.sleep(0.3)
 cmd("send-key", {"keys": [{"type": "qcode", "data": "esc"}]})
 time.sleep(0.9)
-cmd("send-key", {"keys": [{"type": "qcode", "data": "w"}]})
+click_abs(1050, 128) # Wii Shop Channel (Slot 3)
+time.sleep(0.9)
+click_abs(860, 622) # Start -> Wii Shop Channel
+time.sleep(0.7)
+cmd("screendump", {"filename": shop_ppm})
+time.sleep(0.3)
+cmd("send-key", {"keys": [{"type": "qcode", "data": "esc"}]})
+time.sleep(0.7)
+cmd("send-key", {"keys": [{"type": "qcode", "data": "o"}]})
 time.sleep(0.7)
 cmd("screendump", {"filename": options_ppm})
 time.sleep(0.25)
-click_abs(390, 336) # Data Management icon
+click_abs(352, 334) # Data Management
 time.sleep(0.6)
 move_abs(640, 390)
 time.sleep(0.25)
 cmd("screendump", {"filename": datamgmt_ppm})
 time.sleep(0.25)
-click_abs(264, 304) # Channels / Games -> Game Library
+click_abs(264, 292) # Channels / Games -> Game Library
 time.sleep(0.6)
-click_abs(1090, 650) # Rescan USB -> triggers Wii notification toast!
+click_abs(1064, 641) # Rescan USB -> triggers Wii notification toast!
 time.sleep(0.35)
 move_abs(640, 390)
 time.sleep(0.15)
 cmd("screendump", {"filename": library_ppm})
 time.sleep(0.25)
-click_abs(170, 650) # Back -> Grid
+click_abs(274, 641) # Back -> Grid
 time.sleep(0.5)
-cmd("send-key", {"keys": [{"type": "qcode", "data": "w"}]})
+cmd("send-key", {"keys": [{"type": "qcode", "data": "o"}]})
 time.sleep(0.6)
-click_abs(890, 336) # Wii Settings icon
+click_abs(928, 334) # Wii Settings
 time.sleep(0.7)
+move_abs(640, 168) # Hover row 0 ("System & CafeOS IPC") to verify periwinkle highlight!
+time.sleep(0.2)
 cmd("screendump", {"filename": settings_ppm})
 time.sleep(0.3)
 cmd("send-key", {"keys": [{"type": "qcode", "data": "esc"}]})
@@ -171,15 +257,15 @@ cmd("screendump", {"filename": home_ppm})
 time.sleep(0.3)
 cmd("send-key", {"keys": [{"type": "qcode", "data": "esc"}]})
 time.sleep(0.6)
-click_abs(228, 106) # Disc Channel preview
+click_abs(234, 128) # Disc Channel preview
 time.sleep(0.9)
-click_abs(865, 616) # Disc Channel Start -> should open Game Library (not launch a game)
+click_abs(860, 622) # Disc Channel Start -> should open Game Library
 time.sleep(0.8)
-click_abs(170, 650) # Back -> Grid
+click_abs(274, 641) # Back -> Grid
 time.sleep(0.6)
-click_abs(1050, 254) # Slot 7 -> Mario Kart Wii preview
+click_abs(234, 432) # Slot 8 (Row 2 Col 0) -> Mario Kart Wii preview
 time.sleep(0.9)
-click_abs(865, 616) # Start button -> launch Mario Kart Wii
+click_abs(860, 622) # Start button -> launch Mario Kart Wii
 time.sleep(10.0)
 for _ in range(3):
     cmd("send-key", {"keys": [{"type": "qcode", "data": "ret"}]})
@@ -189,25 +275,29 @@ for _ in range(3):
 time.sleep(2.0)
 cmd("screendump", {"filename": game_ppm})
 time.sleep(0.3)
-cmd("send-key", {"keys": [{"type": "qcode", "data": "h"}]}) # open in-game CafeOS HOME Menu
+cmd("send-key", {"keys": [{"type": "qcode", "data": "esc"}]}) # In-game Esc goes to game pause (does NOT exit game!)
+time.sleep(0.5)
+cmd("input-send-event", {"events": [{"type": "btn", "data": {"down": True, "button": "middle"}}]})
+time.sleep(0.1)
+cmd("input-send-event", {"events": [{"type": "btn", "data": {"down": False, "button": "middle"}}]}) # Middle click -> CafeOS HOME Menu!
 time.sleep(1.5)
 cmd("screendump", {"filename": ingame_home_ppm})
 time.sleep(0.3)
 click_abs(1124, 56) # Close -> resume Dolphin game
 time.sleep(1.5)
-cmd("send-key", {"keys": [{"type": "qcode", "data": "esc"}]}) # re-open in-game HOME Menu via Esc
+cmd("send-key", {"keys": [{"type": "qcode", "data": "f1"}]}) # Re-open in-game HOME Menu via F1
 time.sleep(1.5)
 click_abs(353, 210) # Wii Menu -> cleanly stop game & return to shell
 time.sleep(2.0)
 cmd("screendump", {"filename": return_menu_ppm})
 time.sleep(0.3)
-cmd("quit")
+cmd("system_powerdown")
 s.close()
 PYEOF
 
     if command -v sips >/dev/null 2>&1; then
-        for f in verify-boot verify-menu verify-preview verify-options verify-datamgmt verify-library verify-settings verify-home verify-game verify-ingame-home verify-return-menu; do
-            sips -s format png "$OUT_DIR/${f}.ppm" --out "$OUT_DIR/${f}.png" >/dev/null 2>&1 || true
+        for f in verify-setup-welcome verify-setup-lang verify-setup-sensor verify-setup-date verify-setup-keyboard verify-setup-burnin verify-boot verify-menu verify-preview verify-shop verify-options verify-datamgmt verify-library verify-settings verify-home verify-game verify-ingame-home verify-return-menu; do
+            [ -f "$OUT_DIR/${f}.ppm" ] && sips -s format png "$OUT_DIR/${f}.ppm" --out "$OUT_DIR/${f}.png" >/dev/null 2>&1 || true
         done
     fi
     echo "[CafeOS Verify] Screenshots saved in $OUT_DIR"
@@ -225,6 +315,7 @@ if [ "$ARCH" = "arm64" ]; then
         QMP_SOCK="$CAFEOS_TOOLING/tmp/cafeos-qmp.sock"
         SERIAL_LOG="$OUT_DIR/verify-serial.log"
         rm -f "$QMP_SOCK" "$SERIAL_LOG" "$OUT_DIR"/verify-*.ppm "$OUT_DIR"/verify-*.png
+        ensure_pad_host
 
         "$QEMU_BIN" \
             -machine virt,highmem=on \
@@ -254,11 +345,28 @@ if [ "$ARCH" = "arm64" ]; then
         if ! run_qmp_verify "$QMP_SOCK" "$SERIAL_LOG"; then
             kill "$QEMU_PID" >/dev/null 2>&1 || true
             wait "$QEMU_PID" >/dev/null 2>&1 || true
+            pkill -f "$PAD_HOST_BIN" >/dev/null 2>&1 || true
             exit 1
         fi
+        for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16; do
+            if ! kill -0 "$QEMU_PID" >/dev/null 2>&1; then
+                break
+            fi
+            sleep 0.5
+        done
+        if kill -0 "$QEMU_PID" >/dev/null 2>&1; then
+            kill "$QEMU_PID" >/dev/null 2>&1 || true
+        fi
         wait "$QEMU_PID" >/dev/null 2>&1 || true
+        pkill -f "$PAD_HOST_BIN" >/dev/null 2>&1 || true
+        echo "[CafeOS Verify] Pad / Dolphin serial summary:"
+        grep -iE 'CAFEOS_PAD_BRIDGE|CAFEOS_SHELL_READY|CAFEOS_DOLPHIN|CAFEOS_GAME_|pad=' "$SERIAL_LOG" || true
+        echo "[CafeOS Verify] Host pad daemon log:"
+        cat "$PAD_HOST_LOG" 2>/dev/null || true
         exit 0
     fi
+
+    ensure_pad_host
 
     if [ "$UEFI_MODE" -eq 1 ]; then
         exec "$QEMU_BIN" \

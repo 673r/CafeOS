@@ -1,4 +1,5 @@
 #include "state.h"
+#include "audio.h"
 #include <SDL.h>
 #include <math.h>
 #include <stdio.h>
@@ -53,10 +54,42 @@ void state_init(AppState *app) {
     app->sfx_sound = true;
     app->bt_passthrough = false;
     app->widescreen_16_9 = true;
-    app->setup_done = true;
+    app->upscaler_mode = 1;
+    app->setup_done = false;
+    app->sensor_bar_above = true;
+    app->country_idx = 0;
+    app->parental_enabled = false;
+    {
+        time_t now = time(NULL);
+        struct tm tm_now;
+        localtime_r(&now, &tm_now);
+        app->setup_year = tm_now.tm_year + 1900;
+        if (app->setup_year < 2006) app->setup_year = 2026;
+        app->setup_month = tm_now.tm_mon + 1;
+        app->setup_day = tm_now.tm_mday;
+        app->setup_hour = tm_now.tm_hour;
+        app->setup_minute = tm_now.tm_min;
+    }
     app->active_profile = 0;
     app->language_idx = 0;
     snprintf(app->console_name, sizeof(app->console_name), "Wii");
+    app->wii_points = 2000;
+    app->shop_installed_mask = 0;
+    app->shop_view = 0;
+    app->shop_selected_item = 0;
+    app->shop_download_anim = 0.0f;
+    app->shop_downloading_id = -1;
+    app->shop_app_id = 0;
+    app->vote_choice[0] = -1;
+    app->vote_choice[1] = -1;
+    app->vote_choice[2] = -1;
+    app->boot_clock_fade = 0.0f;
+    app->pad_connected = false;
+    app->settings_slide_x = 0.0f;
+    app->prev_settings_page = 0;
+    app->click_flash_timer = 0.0f;
+    app->click_flash_id = -1;
+    app->health_start_tick = SDL_GetTicks();
 
     app->pointer_x = 640.0f;
     app->pointer_y = 360.0f;
@@ -96,6 +129,11 @@ void state_init(AppState *app) {
     ensure_dir_recursive(games_dir);
 
     state_load(app);
+    const char *skip = getenv("CAFEOS_SKIP_SETUP");
+    if (!app->setup_done && !(skip && strcmp(skip, "1") == 0)) {
+        app->screen = SCREEN_SETUP;
+        app->setup_step = 0;
+    }
     state_rebuild_channels(app);
 }
 
@@ -118,6 +156,10 @@ void state_load(AppState *app) {
                 app->bt_passthrough = atoi(line + 15) != 0;
             else if (strncmp(line, "widescreen=", 11) == 0)
                 app->widescreen_16_9 = atoi(line + 11) != 0;
+            else if (strncmp(line, "upscaler_mode=", 14) == 0) {
+                int m = atoi(line + 14);
+                app->upscaler_mode = (m >= 0 && m <= 2) ? m : 1;
+            }
             else if (strncmp(line, "setup_done=", 11) == 0)
                 app->setup_done = atoi(line + 11) != 0;
             else if (strncmp(line, "active_profile=", 15) == 0)
@@ -128,6 +170,16 @@ void state_load(AppState *app) {
                 snprintf(app->console_name, sizeof(app->console_name), "%.31s", line + 13);
             else if (strncmp(line, "nand_path=", 10) == 0)
                 snprintf(app->nand_path, sizeof(app->nand_path), "%.511s", line + 10);
+            else if (strncmp(line, "wii_points=", 11) == 0)
+                app->wii_points = atoi(line + 11);
+            else if (strncmp(line, "shop_installed=", 15) == 0)
+                app->shop_installed_mask = (uint32_t)strtoul(line + 15, NULL, 10);
+            else if (strncmp(line, "sensor_bar_above=", 17) == 0)
+                app->sensor_bar_above = atoi(line + 17) != 0;
+            else if (strncmp(line, "country_idx=", 12) == 0)
+                app->country_idx = atoi(line + 12);
+            else if (strncmp(line, "parental_enabled=", 17) == 0)
+                app->parental_enabled = atoi(line + 17) != 0;
         }
         fclose(f);
     } else {
@@ -203,11 +255,17 @@ void state_save_config(const AppState *app) {
     fprintf(f, "sfx_sound=%d\n", app->sfx_sound ? 1 : 0);
     fprintf(f, "bt_passthrough=%d\n", app->bt_passthrough ? 1 : 0);
     fprintf(f, "widescreen=%d\n", app->widescreen_16_9 ? 1 : 0);
+    fprintf(f, "upscaler_mode=%d\n", app->upscaler_mode);
     fprintf(f, "setup_done=%d\n", app->setup_done ? 1 : 0);
     fprintf(f, "active_profile=%d\n", app->active_profile);
     fprintf(f, "language_idx=%d\n", app->language_idx);
     fprintf(f, "console_name=%s\n", app->console_name);
     fprintf(f, "nand_path=%s\n", app->nand_path);
+    fprintf(f, "wii_points=%d\n", app->wii_points);
+    fprintf(f, "shop_installed=%u\n", app->shop_installed_mask);
+    fprintf(f, "sensor_bar_above=%d\n", app->sensor_bar_above ? 1 : 0);
+    fprintf(f, "country_idx=%d\n", app->country_idx);
+    fprintf(f, "parental_enabled=%d\n", app->parental_enabled ? 1 : 0);
     fclose(f);
 }
 
@@ -250,6 +308,35 @@ void state_add_message(AppState *app, const char *text) {
     fclose(f);
 }
 
+int state_shop_price(int id) {
+    static const int prices[6] = {0, 0, 0, 500, 0, 0};
+    return (id >= 0 && id < 6) ? prices[id] : 0;
+}
+
+const char *state_shop_title(int id) {
+    static const char *titles[6] = {
+        "Forecast Channel",
+        "News Channel",
+        "Everybody Votes Channel",
+        "Internet Channel",
+        "Check Mii Out Channel",
+        "The Homebrew Channel"
+    };
+    return (id >= 0 && id < 6) ? titles[id] : "Wii Channel";
+}
+
+const char *state_shop_desc(int id) {
+    static const char *descs[6] = {
+        "Local & global 3D weather globe forecasts powered by WiiConnect24.",
+        "Breaking headlines by category across technology, gaming & world news.",
+        "Vote on fun worldwide & regional Wii polls and compare predictions.",
+        "Full Opera-style Wii web & CafeOS diagnostics portal with connection check.",
+        "Submit original Mii characters to themed contests and browse favorites.",
+        "Browse & launch .dol/.elf homebrew apps directly from /media/games."
+    };
+    return (id >= 0 && id < 6) ? descs[id] : "";
+}
+
 void state_rebuild_channels(AppState *app) {
     for (int i = 0; i < MAX_CHANNELS; i++) {
         memset(&app->channels[i], 0, sizeof(ChannelSlot));
@@ -262,7 +349,6 @@ void state_rebuild_channels(AppState *app) {
     app->channels[0].type = CHAN_DISC;
     snprintf(app->channels[0].title, sizeof(app->channels[0].title), "Disc Channel");
     snprintf(app->channels[0].subtitle, sizeof(app->channels[0].subtitle), "Wii / GameCube Disc");
-    app->channels[0].game_index = -1;
     app->channels[0].accent_r = 42; app->channels[0].accent_g = 175; app->channels[0].accent_b = 245;
 
     /* Slot 1: Mii Channel */
@@ -278,28 +364,34 @@ void state_rebuild_channels(AppState *app) {
     snprintf(app->channels[2].subtitle, sizeof(app->channels[2].subtitle), "Media & Screenshots");
     app->channels[2].accent_r = 242; app->channels[2].accent_g = 178; app->channels[2].accent_b = 48;
 
-    /* Slot 3: Game Library */
-    app->channels[3].type = CHAN_LIBRARY;
-    snprintf(app->channels[3].title, sizeof(app->channels[3].title), "Game Library");
-    snprintf(app->channels[3].subtitle, sizeof(app->channels[3].subtitle), "%d titles installed", app->game_count);
-    app->channels[3].accent_r = 45; app->channels[3].accent_g = 192; app->channels[3].accent_b = 148;
+    /* Slot 3: Wii Shop Channel */
+    app->channels[3].type = CHAN_SHOP;
+    snprintf(app->channels[3].title, sizeof(app->channels[3].title), "Wii Shop Channel");
+    snprintf(app->channels[3].subtitle, sizeof(app->channels[3].subtitle), "%d Wii Points", app->wii_points);
+    app->channels[3].accent_r = 0; app->channels[3].accent_g = 174; app->channels[3].accent_b = 239;
 
-    /* Slot 4: Wiimote & Sync */
-    app->channels[4].type = CHAN_WIIMOTE;
-    snprintf(app->channels[4].title, sizeof(app->channels[4].title), "Wiimote & Sync");
-    snprintf(app->channels[4].subtitle, sizeof(app->channels[4].subtitle),
-             app->bt_passthrough ? "BT Passthrough: ON" : "Bluetooth / IR Bar");
-    app->channels[4].accent_r = 64; app->channels[4].accent_g = 138; app->channels[4].accent_b = 232;
+    /* Slot 4: Game Library */
+    app->channels[4].type = CHAN_LIBRARY;
+    snprintf(app->channels[4].title, sizeof(app->channels[4].title), "Game Library");
+    snprintf(app->channels[4].subtitle, sizeof(app->channels[4].subtitle), "%d titles installed", app->game_count);
+    app->channels[4].accent_r = 45; app->channels[4].accent_g = 192; app->channels[4].accent_b = 148;
 
-    /* Slot 5: NAND & CafeOS */
-    app->channels[5].type = CHAN_NAND;
-    snprintf(app->channels[5].title, sizeof(app->channels[5].title), "NAND & CafeOS");
+    /* Slot 5: Wiimote & Sync */
+    app->channels[5].type = CHAN_WIIMOTE;
+    snprintf(app->channels[5].title, sizeof(app->channels[5].title), "Wiimote & Sync");
     snprintf(app->channels[5].subtitle, sizeof(app->channels[5].subtitle),
-             app->sys.nand_present ? "User NAND Ready" : "BYO-NAND / vWii");
-    app->channels[5].accent_r = 128; app->channels[5].accent_g = 112; app->channels[5].accent_b = 232;
+             app->bt_passthrough ? "BT Passthrough: ON" : "DualShock / BT Sync");
+    app->channels[5].accent_r = 64; app->channels[5].accent_g = 138; app->channels[5].accent_b = 232;
 
-    /* Populate remaining slots with discovered games */
-    int slot = 6;
+    /* Slot 6: NAND & CafeOS */
+    app->channels[6].type = CHAN_NAND;
+    snprintf(app->channels[6].title, sizeof(app->channels[6].title), "NAND & CafeOS");
+    snprintf(app->channels[6].subtitle, sizeof(app->channels[6].subtitle),
+             app->sys.nand_present ? "User NAND Ready" : "BYO-NAND / vWii");
+    app->channels[6].accent_r = 128; app->channels[6].accent_g = 112; app->channels[6].accent_b = 232;
+
+    /* Slot 7+: Discovered games followed by installed Wii Shop Channels */
+    int slot = 7;
     for (int g = 0; g < app->game_count && slot < MAX_CHANNELS; g++, slot++) {
         app->channels[slot].type = CHAN_GAME;
         snprintf(app->channels[slot].title, sizeof(app->channels[slot].title), "%.63s", app->games[g].title);
@@ -310,6 +402,21 @@ void state_rebuild_channels(AppState *app) {
         app->channels[slot].accent_r = 45 + (uint8_t)((g * 53) % 160);
         app->channels[slot].accent_g = 135 + (uint8_t)((g * 37) % 90);
         app->channels[slot].accent_b = 215;
+    }
+
+    static const ChannelType shop_types[6] = {
+        CHAN_FORECAST, CHAN_NEWS, CHAN_VOTES, CHAN_INTERNET, CHAN_CHECKMII, CHAN_HBC
+    };
+    for (int i = 0; i < 6 && slot < MAX_CHANNELS; i++) {
+        if ((app->shop_installed_mask & (1u << i)) == 0) continue;
+        app->channels[slot].type = shop_types[i];
+        snprintf(app->channels[slot].title, sizeof(app->channels[slot].title), "%s", state_shop_title(i));
+        snprintf(app->channels[slot].subtitle, sizeof(app->channels[slot].subtitle), "Wii Shop Download");
+        app->channels[slot].game_index = i;
+        app->channels[slot].accent_r = 0;
+        app->channels[slot].accent_g = 174;
+        app->channels[slot].accent_b = 239;
+        slot++;
     }
 }
 
@@ -401,6 +508,26 @@ void state_step_animations(AppState *app, float dt) {
         app->prev_page = app->current_page;
     }
 
+    /* Horizontal Settings page slide */
+    if (fabsf(app->settings_slide_x) > 0.5f) {
+        app->settings_slide_x *= expf(-12.0f * dt);
+        if (fabsf(app->settings_slide_x) <= 1.0f) {
+            app->settings_slide_x = 0.0f;
+            app->prev_settings_page = app->settings_page;
+        }
+    } else {
+        app->settings_slide_x = 0.0f;
+        app->prev_settings_page = app->settings_page;
+    }
+
+    if (app->click_flash_timer > 0.0f) {
+        app->click_flash_timer -= dt;
+        if (app->click_flash_timer <= 0.0f) {
+            app->click_flash_timer = 0.0f;
+            app->click_flash_id = -1;
+        }
+    }
+
     /* Channel zoom-in / zoom-out */
     if (app->screen == SCREEN_CHANNEL_PREVIEW) {
         if (app->zoom_opening) {
@@ -451,5 +578,39 @@ void state_step_animations(AppState *app, float dt) {
     if (app->transition_alpha > 0.0f) {
         app->transition_alpha -= dt * 4.5f;
         if (app->transition_alpha < 0.0f) app->transition_alpha = 0.0f;
+    }
+
+    if (app->screen == SCREEN_SETUP && app->setup_step == 1 && app->setup_intro_timer > 0.0f) {
+        app->setup_intro_timer -= dt;
+        if (app->setup_intro_timer <= 0.0f) {
+            app->setup_intro_timer = 0.0f;
+            app->setup_step = 2;
+        }
+    }
+
+    if (app->screen != SCREEN_HEALTH && app->boot_clock_fade < 1.0f) {
+        app->boot_clock_fade += dt * 0.42f;
+        if (app->boot_clock_fade > 1.0f) app->boot_clock_fade = 1.0f;
+    }
+
+    if (app->shop_downloading_id >= 0) {
+        app->shop_download_anim += dt / 1.35f;
+        if (app->shop_download_anim >= 1.0f) {
+            int id = app->shop_downloading_id;
+            int price = state_shop_price(id);
+            app->shop_download_anim = 1.0f;
+            app->shop_downloading_id = -1;
+            if (app->wii_points >= price) {
+                app->wii_points -= price;
+            }
+            app->shop_installed_mask |= (1u << id);
+            state_save_config(app);
+            state_rebuild_channels(app);
+            audio_play_sfx(SFX_BOOT);
+            char msg[160];
+            snprintf(msg, sizeof(msg), "%s downloaded to Wii Menu!", state_shop_title(id));
+            state_set_toast(app, msg, 3000);
+            state_add_message(app, msg);
+        }
     }
 }

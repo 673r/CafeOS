@@ -24,9 +24,14 @@ static pid_t g_game_pid = -1;
 static Display *g_x11_dpy = NULL;
 static bool g_x11_grabbed = false;
 static uint32_t g_last_x11_try = 0;
+static SDL_GameController **g_pad_ref = NULL;
 
 void sys_set_window(SDL_Window *win) {
     g_main_win = win;
+}
+
+void sys_set_pad_ref(SDL_GameController **pad_ref) {
+    g_pad_ref = pad_ref;
 }
 
 static bool file_exists(const char *p) {
@@ -96,6 +101,27 @@ static void scan_dir_games(AppState *app, const char *dir_path, int depth) {
                 if (tlen > 5 && strcasecmp(g->title + tlen - 5, ".nkit") == 0) {
                     g->title[tlen - 5] = '\0';
                     snprintf(g->ext, sizeof(g->ext), "NKIT");
+                }
+                /* Strip region/language parenthetical tags & brackets for clean Wii Channel titles */
+                char clean[96];
+                size_t ci = 0;
+                int paren_depth = 0;
+                int brack_depth = 0;
+                for (size_t si = 0; g->title[si] && ci + 1 < sizeof(clean); si++) {
+                    char c = g->title[si];
+                    if (c == '(') { paren_depth++; continue; }
+                    if (c == ')' && paren_depth > 0) { paren_depth--; continue; }
+                    if (c == '[') { brack_depth++; continue; }
+                    if (c == ']' && brack_depth > 0) { brack_depth--; continue; }
+                    if (paren_depth > 0 || brack_depth > 0) continue;
+                    if (c == '_' ) c = ' ';
+                    if (c == ' ' && (ci == 0 || clean[ci - 1] == ' ')) continue;
+                    clean[ci++] = c;
+                }
+                while (ci > 0 && (clean[ci - 1] == ' ' || clean[ci - 1] == '-')) ci--;
+                clean[ci] = '\0';
+                if (clean[0] != '\0') {
+                    snprintf(g->title, sizeof(g->title), "%s", clean);
                 }
             }
         }
@@ -300,18 +326,21 @@ static int x11_nonfatal_error(Display *d, XErrorEvent *ev) {
 }
 
 static void x11_arm_grab(bool arm) {
-    static const KeySym k_syms[4] = {XK_Escape, XK_h, XK_Home, XK_F1};
+    static const KeySym k_syms[2] = {XK_Home, XK_F1};
     static const unsigned int k_mods[4] = {0, LockMask, Mod2Mask, LockMask | Mod2Mask};
 
     if (!arm) {
         if (g_x11_dpy && g_x11_grabbed) {
             Window root = DefaultRootWindow(g_x11_dpy);
-            for (int i = 0; i < 4; i++) {
+            for (int i = 0; i < 2; i++) {
                 KeyCode kc = XKeysymToKeycode(g_x11_dpy, k_syms[i]);
                 if (!kc) continue;
                 for (int m = 0; m < 4; m++) {
                     XUngrabKey(g_x11_dpy, kc, k_mods[m], root);
                 }
+            }
+            for (int m = 0; m < 4; m++) {
+                XUngrabButton(g_x11_dpy, Button2, k_mods[m], root);
             }
             XSync(g_x11_dpy, False);
             while (XPending(g_x11_dpy) > 0) {
@@ -333,7 +362,7 @@ static void x11_arm_grab(bool arm) {
 
     if (!g_x11_grabbed) {
         Window root = DefaultRootWindow(g_x11_dpy);
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 2; i++) {
             KeyCode kc = XKeysymToKeycode(g_x11_dpy, k_syms[i]);
             if (!kc) continue;
             for (int m = 0; m < 4; m++) {
@@ -341,7 +370,11 @@ static void x11_arm_grab(bool arm) {
                          GrabModeAsync, GrabModeAsync);
             }
         }
-        XSelectInput(g_x11_dpy, root, KeyPressMask);
+        for (int m = 0; m < 4; m++) {
+            XGrabButton(g_x11_dpy, Button2, k_mods[m], root, False,
+                        ButtonPressMask, GrabModeAsync, GrabModeAsync, None, None);
+        }
+        XSelectInput(g_x11_dpy, root, KeyPressMask | ButtonPressMask);
         XSync(g_x11_dpy, False);
         while (XPending(g_x11_dpy) > 0) {
             XEvent ev;
@@ -408,8 +441,11 @@ static bool start_dolphin_process(AppState *app, const char *mode,
     if (pid == 0) {
         setpgid(0, 0);
         if (access(DOLPHIN_LAUNCHER, X_OK) == 0) {
+            char up_arg[8];
+            int um = (app->upscaler_mode >= 0 && app->upscaler_mode <= 2) ? app->upscaler_mode : 1;
+            snprintf(up_arg, sizeof(up_arg), "%d", um);
             execl(DOLPHIN_LAUNCHER, "cafeos-launch-dolphin.sh",
-                  mode, target, app->widescreen_16_9 ? "1" : "0", (char *)NULL);
+                  mode, target, app->widescreen_16_9 ? "1" : "0", up_arg, (char *)NULL);
         } else {
             const char *dolphin = find_dolphin_bin();
             if (dolphin) {
@@ -503,6 +539,27 @@ void sys_game_stop(AppState *app) {
     cafe_ipc_switch_fg(2);
     sys_refresh_status(app);
     app->screen = SCREEN_GRID;
+    {
+        FILE *lf = fopen("/tmp/cafeos-dolphin.log", "r");
+        if (lf) {
+            char lines[25][256];
+            int total = 0;
+            char buf[256];
+            while (fgets(buf, sizeof(buf), lf)) {
+                size_t l = strlen(buf);
+                while (l > 0 && (buf[l - 1] == '\n' || buf[l - 1] == '\r')) buf[--l] = '\0';
+                if (l > 0) {
+                    snprintf(lines[total % 25], sizeof(lines[0]), "%s", buf);
+                    total++;
+                }
+            }
+            fclose(lf);
+            int start = (total > 25) ? (total - 25) : 0;
+            for (int i = start; i < total; i++) {
+                fprintf(stderr, "CAFEOS_DOLPHIN_LOG: %s\n", lines[i % 25]);
+            }
+        }
+    }
     fprintf(stderr, "CAFEOS_GAME_STOPPED\n");
     fflush(stderr);
 }
@@ -561,6 +618,40 @@ void sys_game_poll(AppState *app) {
         }
     }
 
+    bool pad_home = false;
+    SDL_Event ev;
+    while (SDL_PollEvent(&ev)) {
+        if (ev.type == SDL_QUIT) {
+            app->should_quit = true;
+        } else if (ev.type == SDL_CONTROLLERDEVICEADDED && g_pad_ref && !*g_pad_ref) {
+            if (SDL_IsGameController(ev.cdevice.which)) {
+                *g_pad_ref = SDL_GameControllerOpen(ev.cdevice.which);
+            }
+        } else if (ev.type == SDL_CONTROLLERDEVICEREMOVED && g_pad_ref && *g_pad_ref) {
+            SDL_Joystick *joy = SDL_GameControllerGetJoystick(*g_pad_ref);
+            if (!joy || SDL_JoystickInstanceID(joy) == ev.cdevice.which) {
+                SDL_GameControllerClose(*g_pad_ref);
+                *g_pad_ref = NULL;
+                int nj = SDL_NumJoysticks();
+                for (int i = 0; i < nj; i++) {
+                    if (SDL_IsGameController(i)) {
+                        *g_pad_ref = SDL_GameControllerOpen(i);
+                        break;
+                    }
+                }
+            }
+        } else if (ev.type == SDL_CONTROLLERBUTTONDOWN &&
+                   ev.cbutton.button == SDL_CONTROLLER_BUTTON_GUIDE) {
+            pad_home = true;
+        }
+    }
+    if (pad_home) {
+        fprintf(stderr, "CAFEOS_GAME_HOME_TRIGGERED (PS Guide)\n");
+        fflush(stderr);
+        sys_game_pause(app);
+        return;
+    }
+
     uint32_t now = SDL_GetTicks();
     if (!g_x11_dpy && (now - g_last_x11_try) >= 200) {
         g_last_x11_try = now;
@@ -569,13 +660,14 @@ void sys_game_poll(AppState *app) {
 
     if (g_x11_dpy) {
         struct pollfd pfd = { .fd = ConnectionNumber(g_x11_dpy), .events = POLLIN, .revents = 0 };
-        int pr = (XPending(g_x11_dpy) > 0) ? 1 : poll(&pfd, 1, 25);
+        int pr = (XPending(g_x11_dpy) > 0) ? 1 : poll(&pfd, 1, 20);
         if (pr > 0) {
             bool trigger = false;
             while (XPending(g_x11_dpy) > 0) {
-                XEvent ev;
-                XNextEvent(g_x11_dpy, &ev);
-                if (ev.type == KeyPress) {
+                XEvent xev;
+                XNextEvent(g_x11_dpy, &xev);
+                if (xev.type == KeyPress ||
+                    (xev.type == ButtonPress && xev.xbutton.button == Button2)) {
                     trigger = true;
                 }
             }
@@ -586,7 +678,7 @@ void sys_game_poll(AppState *app) {
             }
         }
     } else {
-        SDL_Delay(25);
+        SDL_Delay(20);
     }
 }
 
