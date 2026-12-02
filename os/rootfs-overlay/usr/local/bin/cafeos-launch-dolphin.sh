@@ -443,6 +443,8 @@ cat > "$CFG_DIR/Hotkeys.ini" <<'EOF'
 [Hotkeys1]
 Device = XInput2/0/Virtual core keyboard
 General/Toggle Pause = `P`
+General/Stop =
+General/Exit =
 EOF
 
 NOGUI_BIN=""
@@ -478,15 +480,28 @@ run_dolphin_attempt() {
 
     echo "CAFEOS_DOLPHIN_START mode=$MODE target=$TARGET gpu=$GPU_MODE backend=$backend gles=$prefer_gles mt=$backend_mt ir=$ir_scale shader=${post_shader:-none} oc=$OC_ENABLE pad=${PAD_DEV:-none} display=$DISPLAY wayland=${WAYLAND_DISPLAY:-<unset>}" | tee -a "$LOG_FILE" >&2
 
+    local noesc_pre=""
+    if [ -f /usr/lib/libcafeos-dolphin-noesc.so ]; then
+        noesc_pre="/usr/lib/libcafeos-dolphin-noesc.so"
+    fi
+
     if [ "$MODE" = "nand" ]; then
         if [ -n "$NOGUI_BIN" ]; then
-            "$NOGUI_BIN" -p x11 -u "$TARGET" -n 0000000100000002 >>"$LOG_FILE" 2>&1
+            if [ -n "$noesc_pre" ]; then
+                env LD_PRELOAD="$noesc_pre" "$NOGUI_BIN" -p x11 -u "$TARGET" -n 0000000100000002 >>"$LOG_FILE" 2>&1
+            else
+                "$NOGUI_BIN" -p x11 -u "$TARGET" -n 0000000100000002 >>"$LOG_FILE" 2>&1
+            fi
         else
             "$GUI_BIN" -b -u "$TARGET" >>"$LOG_FILE" 2>&1
         fi
     else
         if [ -n "$NOGUI_BIN" ]; then
-            "$NOGUI_BIN" -p x11 -e "$TARGET" >>"$LOG_FILE" 2>&1
+            if [ -n "$noesc_pre" ]; then
+                env LD_PRELOAD="$noesc_pre" "$NOGUI_BIN" -p x11 -e "$TARGET" >>"$LOG_FILE" 2>&1
+            else
+                "$NOGUI_BIN" -p x11 -e "$TARGET" >>"$LOG_FILE" 2>&1
+            fi
         else
             "$GUI_BIN" -b -e "$TARGET" >>"$LOG_FILE" 2>&1
         fi

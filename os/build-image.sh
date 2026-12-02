@@ -27,6 +27,7 @@ mkdir -p "$WORKSPACE/os/tools/build"
 gcc -O2 -Wall -Wextra -o "$WORKSPACE/os/tools/build/cafeos-gpu-probe" "$WORKSPACE/os/tools/cafeos-gpu-probe.c"
 gcc -O2 -Wall -Wextra -o "$WORKSPACE/os/tools/build/cafeos-pad-bridge" "$WORKSPACE/os/tools/cafeos-pad-bridge.c"
 gcc -O2 -Wall -Wextra -o "$WORKSPACE/os/tools/build/cafeos-pad-probe" "$WORKSPACE/os/tools/cafeos-pad-probe.c" $(pkg-config --cflags --libs sdl2)
+gcc -O2 -Wall -Wextra -shared -fPIC -o "$WORKSPACE/os/tools/build/libcafeos-dolphin-noesc.so" "$WORKSPACE/os/tools/cafeos-dolphin-noesc.c" -ldl
 
 # 2. Bootstrap minimal Debian appliance rootfs
 KERNEL_PKG="linux-image-$TARGET_ARCH"
@@ -65,6 +66,7 @@ install -D -m 0755 "$WORKSPACE/services/cafe-iosd/build/cafe-iosd" "$ROOTFS_DIR/
 install -D -m 0755 "$WORKSPACE/os/tools/build/cafeos-gpu-probe" "$ROOTFS_DIR/usr/bin/cafeos-gpu-probe"
 install -D -m 0755 "$WORKSPACE/os/tools/build/cafeos-pad-bridge" "$ROOTFS_DIR/usr/bin/cafeos-pad-bridge"
 install -D -m 0755 "$WORKSPACE/os/tools/build/cafeos-pad-probe" "$ROOTFS_DIR/usr/bin/cafeos-pad-probe"
+install -D -m 0644 "$WORKSPACE/os/tools/build/libcafeos-dolphin-noesc.so" "$ROOTFS_DIR/usr/lib/libcafeos-dolphin-noesc.so"
 mkdir -p "$ROOTFS_DIR/usr/share/cafeos/ui" "$ROOTFS_DIR/usr/share/cafeos/shaders"
 cp -a "$WORKSPACE/shell/assets/ui/"*.png "$ROOTFS_DIR/usr/share/cafeos/ui/"
 cp -a "$WORKSPACE/os/rootfs-overlay/." "$ROOTFS_DIR/"

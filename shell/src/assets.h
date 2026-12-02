@@ -14,6 +14,8 @@ typedef struct {
     SDL_Texture *cursor_p1;
     SDL_Texture *cursor_p1_grab;
     SDL_Texture *cursor_p1_hd;
+    SDL_Texture *cursor_p1_shadow;
+    SDL_Texture *health_a_badge;
 
     /* Frutiger Aero Wii Chrome assets */
     SDL_Texture *bg_wii_pinstripe;
@@ -113,7 +115,9 @@ typedef struct {
     SDL_Texture *setup_welcome_wiimote;
     SDL_Texture *setup_lang_intro;
     SDL_Texture *setup_arrow_up;
+    SDL_Texture *setup_arrow_up_hover;
     SDL_Texture *setup_arrow_down;
+    SDL_Texture *setup_arrow_down_hover;
     SDL_Texture *kb_key_idle;
     SDL_Texture *kb_key_wide;
     SDL_Texture *kb_btn_cyan;

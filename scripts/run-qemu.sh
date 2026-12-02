@@ -275,8 +275,8 @@ for _ in range(3):
 time.sleep(2.0)
 cmd("screendump", {"filename": game_ppm})
 time.sleep(0.3)
-cmd("send-key", {"keys": [{"type": "qcode", "data": "esc"}]}) # In-game Esc goes to game pause (does NOT exit game!)
-time.sleep(0.5)
+cmd("send-key", {"keys": [{"type": "qcode", "data": "esc"}]}) # In-game Esc goes to game pause (does NOT exit/crash game!)
+time.sleep(2.0)
 cmd("input-send-event", {"events": [{"type": "btn", "data": {"down": True, "button": "middle"}}]})
 time.sleep(0.1)
 cmd("input-send-event", {"events": [{"type": "btn", "data": {"down": False, "button": "middle"}}]}) # Middle click -> CafeOS HOME Menu!

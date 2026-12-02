@@ -8,12 +8,12 @@
 #include <string.h>
 #include <time.h>
 
-/* Grid & Dock Geometry (1280x720 logical space, 1-to-1 Wii 4.3 menu.mp4 proportions) */
-#define GRID_X0 106
-#define GRID_Y0 58
+/* Grid & Dock Geometry (1280x720 logical space, 1-to-1 Wii 4.3 Wii_Menu.png proportions) */
+#define GRID_X0 107
+#define GRID_Y0 52
 #define TILE_W 256
 #define TILE_H 140
-#define TILE_GAP_X 16
+#define TILE_GAP_X 14
 #define TILE_GAP_Y 12
 #define PAGE_STRIDE_X (4 * (TILE_W + TILE_GAP_X))
 
@@ -27,18 +27,18 @@
 #define DOCK_Y 520
 #define DOCK_H 200
 
-#define BTN_WII_CX 104
-#define BTN_WII_CY 624
-#define BTN_WII_R 52
+#define BTN_WII_CX 116
+#define BTN_WII_CY 614
+#define BTN_WII_R 59
 
-#define BTN_SD_X 192
-#define BTN_SD_Y 594
-#define BTN_SD_W 68
-#define BTN_SD_H 62
+#define BTN_SD_X 232
+#define BTN_SD_Y 598
+#define BTN_SD_W 58
+#define BTN_SD_H 72
 
-#define BTN_MAIL_CX 1176
-#define BTN_MAIL_CY 624
-#define BTN_MAIL_R 52
+#define BTN_MAIL_CX 1164
+#define BTN_MAIL_CY 614
+#define BTN_MAIL_R 59
 
 #define BTN_PREV_CX 46
 #define BTN_PREV_CY 268
@@ -114,9 +114,9 @@
 #define MSG_BACK_H 64
 
 #define ERR_OK_X 490
-#define ERR_OK_Y 510
+#define ERR_OK_Y 556
 #define ERR_OK_W 300
-#define ERR_OK_H 68
+#define ERR_OK_H 78
 
 #define TEXT_CACHE_CAP 128
 
@@ -647,15 +647,21 @@ static void draw_channel_banner_art(UIContext *ui, const ChannelSlot *ch,
     if (ch->type == CHAN_DISC) {
         if (!large) {
             int dcx = x + w / 2;
-            int dcy = y + h / 2;
-            int dh = (int)lroundf((float)h * 0.76f);
-            double spin_w = 0.56 + 0.44 * fabs(cos(t * 1.9));
+            int dcy = y + (int)lroundf((float)h * 0.44f);
+            int dh = (int)lroundf((float)h * 0.72f);
+            double spin_w = 0.14 + 0.86 * fabs(cos(t * 1.4));
             int dw = (int)lround((double)dh * spin_w);
-            if (dw < 18) dw = 18;
+            if (dw < 8) dw = 8;
             SDL_Texture *dtex = ui->assets.disc_silver ? ui->assets.disc_silver : ui->assets.disc_spinner;
-            if (dtex) draw_tex_centered(ui->r, dtex, dcx, dcy, dw, dh);
+            if (dtex) {
+                SDL_Rect ref = {dcx - dw / 2, y + (int)lroundf((float)h * 0.80f), dw, dh / 3};
+                SDL_SetTextureAlphaMod(dtex, 36);
+                SDL_RenderCopyEx(ui->r, dtex, NULL, &ref, 0.0, NULL, SDL_FLIP_VERTICAL);
+                SDL_SetTextureAlphaMod(dtex, 255);
+                draw_tex_centered(ui->r, dtex, dcx, dcy, dw, dh);
+            }
         } else {
-            /* Clean white studio floor + top-right sky-blue ribbon matching disc_preview_clean.png */
+            /* Clean white studio floor matching Wii Disc Channel Preview (no flat cyan box, clear room below reflections) */
             set_col(ui->r, 248, 250, 252, 255);
             SDL_Rect top_w = {x, y, w, (h * 3) / 5};
             SDL_RenderFillRect(ui->r, &top_w);
@@ -663,19 +669,10 @@ static void draw_channel_banner_art(UIContext *ui, const ChannelSlot *ch,
             SDL_Rect flr = {x, y + (h * 3) / 5, w, h - (h * 3) / 5};
             SDL_RenderFillRect(ui->r, &flr);
 
-            /* Top-right cyan Disc Channel banner ribbon */
-            int rw = (int)lroundf((float)w * 0.34f);
-            int rh = (int)lroundf((float)h * 0.14f);
-            set_col(ui->r, 38, 174, 238, 255);
-            SDL_Rect rib = {x + w - rw, y, rw, rh};
-            SDL_RenderFillRect(ui->r, &rib);
-            draw_text_centered_xy(ui, ui->font_md, "Disc Channel", x + w - rw / 2, y + rh / 2 + 2,
-                                  (SDL_Color){255, 255, 255, 255});
-
             /* Side-by-side gently spinning Wii Disc (left) + GameCube mini disc (right) + floor reflections */
             int dcx = x + (int)lroundf((float)w * 0.37f);
-            int dcy = y + (int)lroundf((float)h * 0.42f);
-            int dsz = 224;
+            int dcy = y + (int)lroundf((float)h * 0.36f);
+            int dsz = 196;
             double deg = fmod(t * 36.0, 360.0);
             if (ui->assets.disc_spinner) {
                 SDL_Rect ref = {dcx - dsz / 2, dcy + dsz / 2 + 4, dsz, dsz / 2};
@@ -687,9 +684,9 @@ static void draw_channel_banner_art(UIContext *ui, const ChannelSlot *ch,
                 SDL_RenderCopyEx(ui->r, ui->assets.disc_spinner, NULL, &dst, deg, NULL, SDL_FLIP_NONE);
             }
             if (ui->assets.disc_gc_mini) {
-                int gsz = 128;
+                int gsz = 112;
                 int gcx = x + (int)lroundf((float)w * 0.65f);
-                int gcy = y + (int)lroundf((float)h * 0.46f);
+                int gcy = y + (int)lroundf((float)h * 0.40f);
                 SDL_Rect gref = {gcx - gsz / 2, gcy + gsz / 2 + 4, gsz, gsz / 2};
                 SDL_SetTextureAlphaMod(ui->assets.disc_gc_mini, 36);
                 SDL_RenderCopyEx(ui->r, ui->assets.disc_gc_mini, NULL, &gref, 0.0, NULL, SDL_FLIP_VERTICAL);
@@ -699,7 +696,7 @@ static void draw_channel_banner_art(UIContext *ui, const ChannelSlot *ch,
                 SDL_RenderCopyEx(ui->r, ui->assets.disc_gc_mini, NULL, &gdst, -deg * 0.8, NULL, SDL_FLIP_NONE);
             }
             draw_text_centered_xy(ui, ui->font_lg, "Select Start to open Game Library.",
-                                  x + w / 2, y + (int)lroundf((float)h * 0.77f),
+                                  x + w / 2, y + (int)lroundf((float)h * 0.86f),
                                   (SDL_Color){92, 98, 108, 255});
         }
         SDL_RenderSetClipRect(ui->r, NULL);
@@ -707,14 +704,14 @@ static void draw_channel_banner_art(UIContext *ui, const ChannelSlot *ch,
     }
 
     if (ch->type == CHAN_PHOTO) {
-        int pw = large ? 256 : (int)lroundf((float)w * 0.30f);
+        int pw = large ? 256 : (int)lroundf((float)w * 0.34f);
         int ph = (pw * 156) / 220;
         static const float px_f[3] = {0.22f, 0.50f, 0.78f};
         static const double ang[3] = {-7.5, 2.0, 8.5};
         for (int m = 0; m < 3; m++) {
             if (!ui->assets.photo_cards[m]) continue;
             int pcx = x + (int)lroundf((float)w * px_f[m]);
-            int pcy = y + (int)lroundf((float)h * (large ? 0.56f : 0.63f)) +
+            int pcy = y + (int)lroundf((float)h * (large ? 0.56f : 0.61f)) +
                       (int)lround(sin(t * 1.4 + m * 1.4) * (large ? 6.0 : 2.0));
             SDL_Rect dst = {pcx - pw / 2, pcy - ph / 2, pw, ph};
             SDL_RenderCopyEx(ui->r, ui->assets.photo_cards[m], NULL, &dst,
@@ -752,19 +749,27 @@ static void draw_pointer(UIContext *ui, const AppState *app) {
     int px = (int)app->pointer_x;
     int py = (int)app->pointer_y;
 
-    SDL_Texture *idle_cur = ui->assets.cursor_p1 ? ui->assets.cursor_p1 : ui->assets.cursor_p1_hd;
-    SDL_Texture *cur = (app->pointer_down && ui->assets.cursor_p1_grab)
-        ? ui->assets.cursor_p1_grab : idle_cur;
+    bool grabbing = (app->pointer_down && ui->assets.cursor_p1_grab);
+    SDL_Texture *idle_cur = ui->assets.cursor_p1_hd ? ui->assets.cursor_p1_hd : ui->assets.cursor_p1;
+    SDL_Texture *cur = grabbing ? ui->assets.cursor_p1_grab : idle_cur;
+    double angle = (double)app->pointer_tilt - 6.0;
+
     if (cur) {
-        SDL_SetTextureAlphaMod(cur, 255);
-        SDL_Rect dst = {px - 14, py - 7, 46, 68};
-        if (fabsf(app->pointer_tilt) < 0.35f) {
-            SDL_RenderCopy(ui->r, cur, NULL, &dst);
-        } else {
-            SDL_Point pivot = {14, 7};
-            SDL_RenderCopyEx(ui->r, cur, NULL, &dst,
-                             (double)app->pointer_tilt, &pivot, SDL_FLIP_NONE);
+        int w = grabbing ? 52 : 42;
+        int h = grabbing ? 52 : 67;
+        int offx = grabbing ? 18 : 10;
+        int offy = grabbing ? 14 : 4;
+        SDL_Point pivot = {offx, offy};
+        if (ui->assets.cursor_p1_shadow) {
+            SDL_Rect sdst = {px - offx + 4, py - offy + 6, w, h};
+            SDL_SetTextureAlphaMod(ui->assets.cursor_p1_shadow, 100);
+            SDL_RenderCopyEx(ui->r, ui->assets.cursor_p1_shadow, NULL, &sdst,
+                             angle, &pivot, SDL_FLIP_NONE);
+            SDL_SetTextureAlphaMod(ui->assets.cursor_p1_shadow, 255);
         }
+        SDL_SetTextureAlphaMod(cur, 255);
+        SDL_Rect dst = {px - offx, py - offy, w, h};
+        SDL_RenderCopyEx(ui->r, cur, NULL, &dst, angle, &pivot, SDL_FLIP_NONE);
         return;
     }
 
@@ -820,15 +825,14 @@ static void render_health(UIContext *ui, uint32_t ticks) {
     if (pulse < 120) pulse = 120;
     SDL_Color pcol = {255, 255, 255, (Uint8)pulse};
     draw_text_centered_xy(ui, ui->font_lg, "Press      to continue.", 640, 588, pcol);
-    /* Crisp circular white-outlined (A) ring badge matching 01_health.png */
     int acx = 602, acy = 588;
-    set_col(ui->r, 255, 255, 255, (Uint8)pulse);
-    for (int a = 0; a < 360; a += 2) {
-        double rad = (double)a * 0.01745329;
-        SDL_RenderDrawPoint(ui->r, acx + (int)lround(cos(rad) * 14.0), acy + (int)lround(sin(rad) * 14.0));
-        SDL_RenderDrawPoint(ui->r, acx + (int)lround(cos(rad) * 15.0), acy + (int)lround(sin(rad) * 15.0));
+    if (ui->assets.health_a_badge) {
+        SDL_SetTextureAlphaMod(ui->assets.health_a_badge, (Uint8)pulse);
+        draw_tex_centered(ui->r, ui->assets.health_a_badge, acx, acy, 34, 34);
+        SDL_SetTextureAlphaMod(ui->assets.health_a_badge, 255);
+    } else {
+        draw_text_centered_xy(ui, ui->font_sm, "A", acx, acy, pcol);
     }
-    draw_text_centered_xy(ui, ui->font_xs, "A", acx, acy, pcol);
 }
 
 static void draw_wii_lcd_clock(UIContext *ui, const AppState *app, uint32_t ticks) {
@@ -839,7 +843,7 @@ static void draw_wii_lcd_clock(UIContext *ui, const AppState *app, uint32_t tick
     float cf = app ? app->boot_clock_fade : 1.0f;
     if (cf < 0.45f) {
         Uint8 wa = (Uint8)((1.0f - cf / 0.45f) * 255.0f);
-        draw_text_centered_xy(ui, ui->font_lg, "Wii Menu", 640, 566, (SDL_Color){42, 182, 240, wa});
+        draw_text_centered_xy(ui, ui->font_lg, "Wii Menu", 640, 554, (SDL_Color){42, 182, 240, wa});
     }
 
     if (cf > 0.25f) {
@@ -852,14 +856,14 @@ static void draw_wii_lcd_clock(UIContext *ui, const AppState *app, uint32_t tick
         bool colon_on = ((ticks / 500) % 2) == 0;
 
         if (ui->assets.clock_digits[0] && ui->assets.clock_colon) {
-            int dw = 28, dh = 40, cw = 13;
+            int dw = 32, dh = 50, cw = 16;
             int d0 = h12 / 10;
             int d1 = h12 % 10;
             int m0 = m / 10;
             int m1 = m % 10;
-            int total_w = (d0 > 0 ? dw : 0) + dw + cw + dw + dw + 40;
+            int total_w = (d0 > 0 ? dw : 0) + dw + cw + dw + dw + 42;
             int x = 640 - total_w / 2;
-            int y = 548;
+            int y = 528;
 
             if (d0 > 0 && ui->assets.clock_digits[d0]) {
                 SDL_SetTextureAlphaMod(ui->assets.clock_digits[d0], ca);
@@ -873,7 +877,7 @@ static void draw_wii_lcd_clock(UIContext *ui, const AppState *app, uint32_t tick
             x += dw;
             if (colon_on) {
                 SDL_SetTextureAlphaMod(ui->assets.clock_colon, ca);
-                draw_tex(ui->r, ui->assets.clock_colon, x - 3, y, cw + 6, dh);
+                draw_tex(ui->r, ui->assets.clock_colon, x - 2, y, cw + 4, dh);
                 SDL_SetTextureAlphaMod(ui->assets.clock_colon, 255);
             }
             x += cw;
@@ -884,25 +888,26 @@ static void draw_wii_lcd_clock(UIContext *ui, const AppState *app, uint32_t tick
             SDL_SetTextureAlphaMod(ui->assets.clock_digits[m1], ca);
             draw_tex(ui->r, ui->assets.clock_digits[m1], x, y, dw, dh);
             SDL_SetTextureAlphaMod(ui->assets.clock_digits[m1], 255);
-            x += dw + 5;
+            x += dw + 4;
             SDL_Texture *ampm = is_pm ? ui->assets.clock_pm : ui->assets.clock_am;
             if (ampm) {
                 SDL_SetTextureAlphaMod(ampm, ca);
-                draw_tex(ui->r, ampm, x, y + 14, 34, 22);
+                draw_tex(ui->r, ampm, x, y + 25, 38, 24);
                 SDL_SetTextureAlphaMod(ampm, 255);
             }
         } else {
             char clock_buf[32];
             snprintf(clock_buf, sizeof(clock_buf), colon_on ? "%d:%02d %s" : "%d %02d %s",
                      h12, m, is_pm ? "PM" : "AM");
-            draw_text(ui, ui->font_clock, clock_buf, 640, 550, (SDL_Color){122, 128, 138, ca}, 1, 0);
+            draw_text(ui, ui->font_clock, clock_buf, 640, 528, (SDL_Color){114, 118, 126, ca}, 1, 0);
         }
     }
 
     char wday[16], date_buf[48];
     strftime(wday, sizeof(wday), "%a", &tm_now);
     snprintf(date_buf, sizeof(date_buf), "%s %d/%d", wday, tm_now.tm_mon + 1, tm_now.tm_mday);
-    draw_text(ui, ui->font_lg, date_buf, 640, 622, (SDL_Color){114, 120, 130, 255}, 1, 0);
+    draw_text(ui, ui->font_xl ? ui->font_xl : ui->font_lg, date_buf, 640, 620,
+              (SDL_Color){100, 104, 112, 255}, 1, 0);
 }
 
 static void render_grid_page(UIContext *ui, const AppState *app, int page, int offset_x,
@@ -1071,12 +1076,12 @@ static void render_grid(UIContext *ui, const AppState *app, uint32_t ticks) {
     draw_wii_lcd_clock(ui, app, ticks);
 
     /* Left circular Wii button */
-    int wii_sz = (int)lroundf(104.0f * app->btn_wii_scale);
+    int wii_sz = (int)lroundf(118.0f * app->btn_wii_scale);
     if (ui->assets.btn_wii) {
         draw_tex_centered(ui->r, ui->assets.btn_wii, BTN_WII_CX, BTN_WII_CY, wii_sz, wii_sz);
     } else {
         set_col(ui->r, 248, 250, 252, 255);
-        SDL_Rect wii_fb = {BTN_WII_CX - 48, BTN_WII_CY - 48, 96, 96};
+        SDL_Rect wii_fb = {BTN_WII_CX - 54, BTN_WII_CY - 54, 108, 108};
         SDL_RenderFillRect(ui->r, &wii_fb);
         draw_text_centered_xy(ui, ui->font_md, "Wii", BTN_WII_CX, BTN_WII_CY,
                               (SDL_Color){98, 112, 132, 255});
@@ -1097,20 +1102,19 @@ static void render_grid(UIContext *ui, const AppState *app, uint32_t ticks) {
     }
 
     /* Right circular Message Board button */
-    int mail_sz = (int)lroundf(104.0f * app->btn_mail_scale);
+    int mail_sz = (int)lroundf(118.0f * app->btn_mail_scale);
     if (ui->assets.btn_mail) {
         draw_tex_centered(ui->r, ui->assets.btn_mail, BTN_MAIL_CX, BTN_MAIL_CY, mail_sz, mail_sz);
     } else {
         set_col(ui->r, 248, 250, 252, 255);
-        SDL_Rect mail_fb = {BTN_MAIL_CX - 48, BTN_MAIL_CY - 48, 96, 96};
+        SDL_Rect mail_fb = {BTN_MAIL_CX - 54, BTN_MAIL_CY - 54, 108, 108};
         SDL_RenderFillRect(ui->r, &mail_fb);
     }
-    if (app->message_count > 0 && ui->assets.pill_blue) {
+    if (app->message_count > 0) {
         char mcnt[16];
         snprintf(mcnt, sizeof(mcnt), "%d", app->message_count);
-        draw_tex(ui->r, ui->assets.pill_blue, BTN_MAIL_CX + 16, BTN_MAIL_CY - 46, 38, 22);
-        draw_text_centered_xy(ui, ui->font_xs, mcnt, BTN_MAIL_CX + 35, BTN_MAIL_CY - 35,
-                              (SDL_Color){20, 92, 152, 255});
+        draw_text_centered_xy(ui, ui->font_md, mcnt, BTN_MAIL_CX, BTN_MAIL_CY + 28,
+                              (SDL_Color){118, 124, 134, 255});
     }
 }
 
@@ -1225,17 +1229,16 @@ static void render_dark_tab_chrome_ex(UIContext *ui, const AppState *app, const 
     SDL_RenderFillRect(ui->r, &top_bar);
 
     if (tab_title && tab_title[0]) {
-        SDL_Texture *tab_tex = (use_dm_icon && ui->assets.dm_hdr_tab)
-            ? ui->assets.dm_hdr_tab
-            : ui->assets.settings_hdr_tab;
+        bool dm = (use_dm_icon && ui->assets.dm_hdr_tab);
+        SDL_Texture *tab_tex = dm ? ui->assets.dm_hdr_tab : ui->assets.settings_hdr_tab;
         if (tab_tex) {
-            draw_tex(ui->r, tab_tex, 68, 24, 520, 74);
+            draw_tex(ui->r, tab_tex, dm ? 68 : 48, 24, dm ? 520 : 540, 74);
         } else {
             set_col(ui->r, 240, 242, 246, 255);
             SDL_Rect tab = {68, 24, 520, 74};
             SDL_RenderFillRect(ui->r, &tab);
         }
-        int title_x = (use_dm_icon && ui->assets.dm_hdr_tab) ? 156 : 108;
+        int title_x = dm ? 156 : 112;
         draw_text(ui, ui->font_lg, tab_title, title_x, 45, (SDL_Color){68, 74, 84, 255}, 0, 420);
     }
     if (right_stamp && right_stamp[0]) {
@@ -1633,13 +1636,13 @@ static void render_setup_chrome(UIContext *ui, const char *tab_title) {
 
     if (tab_title && tab_title[0]) {
         if (ui->assets.settings_hdr_tab) {
-            draw_tex(ui->r, ui->assets.settings_hdr_tab, 68, 24, 520, 74);
+            draw_tex(ui->r, ui->assets.settings_hdr_tab, 48, 24, 540, 74);
         } else {
             set_col(ui->r, 240, 242, 246, 255);
             SDL_Rect tab = {68, 24, 520, 74};
             SDL_RenderFillRect(ui->r, &tab);
         }
-        draw_text(ui, ui->font_lg, tab_title, 108, 45, (SDL_Color){68, 74, 84, 255}, 0, 420);
+        draw_text(ui, ui->font_lg, tab_title, 112, 45, (SDL_Color){68, 74, 84, 255}, 0, 420);
     }
 
     set_col(ui->r, 255, 255, 255, 255);
@@ -1655,6 +1658,17 @@ static void render_setup_chrome(UIContext *ui, const char *tab_title) {
     set_col(ui->r, 0, 0, 0, 255);
     SDL_Rect bot_bar = {0, 571, LOGICAL_W, 149};
     SDL_RenderFillRect(ui->r, &bot_bar);
+}
+
+static void draw_kb_tex_hover(SDL_Renderer *r, SDL_Texture *tex, int x, int y, int w, int h,
+                              Uint8 fr, Uint8 fg, Uint8 fb, Uint8 fa, bool hovered) {
+    if (tex && hovered) {
+        SDL_SetTextureColorMod(tex, 196, 232, 255);
+    }
+    draw_tex_or_rect(r, tex, x, y, w, h, fr, fg, fb, fa);
+    if (tex && hovered) {
+        SDL_SetTextureColorMod(tex, 255, 255, 255);
+    }
 }
 
 static void render_setup_keyboard(UIContext *ui, const AppState *app) {
@@ -1679,9 +1693,9 @@ static void render_setup_keyboard(UIContext *ui, const AppState *app) {
     SDL_Rect sep = {0, 584, LOGICAL_W, 3};
     SDL_RenderFillRect(ui->r, &sep);
 
-    /* White rounded text box */
-    draw_tex_or_rect(ui->r, ui->assets.pill_shop_idle ? ui->assets.pill_shop_idle : ui->assets.pill_white,
-                     180, 48, 920, 84, 255, 255, 255, 255);
+    /* Crisp cyan-bordered rounded-rectangle text box */
+    SDL_Texture *in_box = ui->assets.settings_pill_idle ? ui->assets.settings_pill_idle : ui->assets.pill_white;
+    draw_tex_or_rect(ui->r, in_box, 180, 46, 920, 88, 255, 255, 255, 255);
     if (app->console_name[0]) {
         char shown[40];
         snprintf(shown, sizeof(shown), "%s_", app->console_name);
@@ -1700,39 +1714,40 @@ static void render_setup_keyboard(UIContext *ui, const AppState *app) {
     for (int c = 0; c < 10; c++) {
         int kx = 118 + c * 86, ky = 206;
         bool h = point_in_rect(px, py, kx, ky, 78, 64);
-        draw_tex_or_rect(ui->r, ui->assets.kb_key_idle, kx, ky, 78, 64, h ? 210 : 244, h ? 236 : 248, 255, 255);
+        draw_kb_tex_hover(ui->r, ui->assets.kb_key_idle, kx, ky, 78, 64, h ? 210 : 244, h ? 236 : 248, 255, 255, h);
         char s[2] = {row0[c], '\0'};
         draw_text_centered_xy(ui, ui->font_md, s, kx + 39, ky + 32, (SDL_Color){48, 60, 78, 255});
     }
     /* Backspace */
     bool h_bksp = point_in_rect(px, py, 980, 206, 174, 64);
-    draw_tex_or_rect(ui->r, ui->assets.kb_key_wide, 980, 206, 174, 64, h_bksp ? 210 : 236, 232, 248, 255);
+    draw_kb_tex_hover(ui->r, ui->assets.kb_key_wide, 980, 206, 174, 64, h_bksp ? 210 : 236, 232, 248, 255, h_bksp);
     if (ui->assets.kb_icon_bksp) draw_tex_centered(ui->r, ui->assets.kb_icon_bksp, 1067, 238, 48, 28);
     else draw_text_centered_xy(ui, ui->font_sm, "Bksp", 1067, 238, (SDL_Color){48, 60, 78, 255});
 
     for (int c = 0; c < 10; c++) {
         int kx = 140 + c * 86, ky = 280;
         bool h = point_in_rect(px, py, kx, ky, 78, 64);
-        draw_tex_or_rect(ui->r, ui->assets.kb_key_idle, kx, ky, 78, 64, h ? 210 : 244, h ? 236 : 248, 255, 255);
+        draw_kb_tex_hover(ui->r, ui->assets.kb_key_idle, kx, ky, 78, 64, h ? 210 : 244, h ? 236 : 248, 255, 255, h);
         char ch = row1[c];
         if (upper && ch >= 'a' && ch <= 'z') ch -= 32;
         char s[2] = {ch, '\0'};
         draw_text_centered_xy(ui, ui->font_md, s, kx + 39, ky + 32, (SDL_Color){48, 60, 78, 255});
     }
     bool h_ent = point_in_rect(px, py, 1004, 280, 150, 64);
-    draw_tex_or_rect(ui->r, ui->assets.kb_key_wide, 1004, 280, 150, 64, h_ent ? 210 : 236, 232, 248, 255);
+    draw_kb_tex_hover(ui->r, ui->assets.kb_key_wide, 1004, 280, 150, 64, h_ent ? 210 : 236, 232, 248, 255, h_ent);
     if (ui->assets.kb_icon_enter) draw_tex_centered(ui->r, ui->assets.kb_icon_enter, 1079, 312, 42, 34);
     else draw_text_centered_xy(ui, ui->font_sm, "Done", 1079, 312, (SDL_Color){48, 60, 78, 255});
 
     /* Caps + row2 */
     bool h_caps = point_in_rect(px, py, 118, 354, 114, 64);
-    draw_tex_or_rect(ui->r, ui->assets.kb_key_wide, 118, 354, 114, 64,
-                     (app->setup_kb_caps || h_caps) ? 186 : 236, 224, 252, 255);
+    draw_kb_tex_hover(ui->r, ui->assets.kb_key_wide, 118, 354, 114, 64,
+                      (app->setup_kb_caps || h_caps) ? 186 : 236, 224, 252, 255,
+                      (app->setup_kb_caps || h_caps));
     draw_text_centered_xy(ui, ui->font_sm, "Caps", 175, 386, (SDL_Color){48, 60, 78, 255});
     for (int c = 0; c < 10; c++) {
         int kx = 242 + c * 86, ky = 354;
         bool h = point_in_rect(px, py, kx, ky, 78, 64);
-        draw_tex_or_rect(ui->r, ui->assets.kb_key_idle, kx, ky, 78, 64, h ? 210 : 244, h ? 236 : 248, 255, 255);
+        draw_kb_tex_hover(ui->r, ui->assets.kb_key_idle, kx, ky, 78, 64, h ? 210 : 244, h ? 236 : 248, 255, 255, h);
         char ch = row2[c];
         if (upper && ch >= 'a' && ch <= 'z') ch -= 32;
         char s[2] = {ch, '\0'};
@@ -1741,13 +1756,14 @@ static void render_setup_keyboard(UIContext *ui, const AppState *app) {
 
     /* Shift + row3 */
     bool h_sh = point_in_rect(px, py, 118, 428, 128, 64);
-    draw_tex_or_rect(ui->r, ui->assets.kb_key_wide, 118, 428, 128, 64,
-                     (app->setup_kb_shift || h_sh) ? 186 : 236, 224, 252, 255);
+    draw_kb_tex_hover(ui->r, ui->assets.kb_key_wide, 118, 428, 128, 64,
+                      (app->setup_kb_shift || h_sh) ? 186 : 236, 224, 252, 255,
+                      (app->setup_kb_shift || h_sh));
     draw_text_centered_xy(ui, ui->font_sm, "Shift", 182, 460, (SDL_Color){48, 60, 78, 255});
     for (int c = 0; c < 10; c++) {
         int kx = 256 + c * 86, ky = 428;
         bool h = point_in_rect(px, py, kx, ky, 78, 64);
-        draw_tex_or_rect(ui->r, ui->assets.kb_key_idle, kx, ky, 78, 64, h ? 210 : 244, h ? 236 : 248, 255, 255);
+        draw_kb_tex_hover(ui->r, ui->assets.kb_key_idle, kx, ky, 78, 64, h ? 210 : 244, h ? 236 : 248, 255, 255, h);
         char ch = row3[c];
         if (upper && ch >= 'a' && ch <= 'z') ch -= 32;
         char s[2] = {ch, '\0'};
@@ -1756,15 +1772,15 @@ static void render_setup_keyboard(UIContext *ui, const AppState *app) {
 
     /* Space bar */
     bool h_sp = point_in_rect(px, py, 430, 502, 420, 62);
-    draw_tex_or_rect(ui->r, ui->assets.kb_key_wide, 430, 502, 420, 62, h_sp ? 210 : 244, h_sp ? 236 : 248, 255, 255);
+    draw_kb_tex_hover(ui->r, ui->assets.kb_key_wide, 430, 502, 420, 62, h_sp ? 210 : 244, h_sp ? 236 : 248, 255, 255, h_sp);
     draw_text_centered_xy(ui, ui->font_md, "Space", 640, 533, (SDL_Color){58, 72, 92, 255});
 
     /* Quit & OK */
     bool h_q = point_in_rect(px, py, 124, 610, 260, 74);
     bool h_ok = point_in_rect(px, py, 896, 610, 260, 74);
-    draw_tex_or_rect(ui->r, ui->assets.kb_btn_cyan, 124, 610, 260, 74, h_q ? 226 : 248, 248, 255, 255);
+    draw_kb_tex_hover(ui->r, ui->assets.kb_btn_cyan, 124, 610, 260, 74, h_q ? 226 : 248, 248, 255, 255, h_q);
     draw_text_centered_xy(ui, ui->font_lg, "Quit", 254, 647, (SDL_Color){48, 60, 78, 255});
-    draw_tex_or_rect(ui->r, ui->assets.kb_btn_cyan, 896, 610, 260, 74, h_ok ? 226 : 248, 248, 255, 255);
+    draw_kb_tex_hover(ui->r, ui->assets.kb_btn_cyan, 896, 610, 260, 74, h_ok ? 226 : 248, 248, 255, 255, h_ok);
     draw_text_centered_xy(ui, ui->font_lg, "OK", 1026, 647, (SDL_Color){48, 60, 78, 255});
 }
 
@@ -1837,14 +1853,14 @@ static void render_setup(UIContext *ui, const AppState *app) {
         snprintf(vals[1], sizeof(vals[1]), "%02d", app->setup_day);
         snprintf(vals[2], sizeof(vals[2]), "%04d", app->setup_year);
         for (int f = 0; f < 3; f++) {
-            bool hu = point_in_rect(px, py, cx[f] - 46, 206, 92, 44);
-            bool hd = point_in_rect(px, py, cx[f] - 46, 388, 92, 44);
-            if (ui->assets.setup_arrow_up) {
-                draw_tex_centered(ui->r, ui->assets.setup_arrow_up, cx[f], 228, hu ? 98 : 92, hu ? 48 : 44);
-            }
-            if (ui->assets.setup_arrow_down) {
-                draw_tex_centered(ui->r, ui->assets.setup_arrow_down, cx[f], 410, hd ? 98 : 92, hd ? 48 : 44);
-            }
+            bool hu = point_in_rect(px, py, cx[f] - 48, 200, 96, 56);
+            bool hd = point_in_rect(px, py, cx[f] - 48, 382, 96, 56);
+            SDL_Texture *tu = (hu && ui->assets.setup_arrow_up_hover)
+                ? ui->assets.setup_arrow_up_hover : ui->assets.setup_arrow_up;
+            SDL_Texture *td = (hd && ui->assets.setup_arrow_down_hover)
+                ? ui->assets.setup_arrow_down_hover : ui->assets.setup_arrow_down;
+            if (tu) draw_tex_centered(ui->r, tu, cx[f], 228, 96, 56);
+            if (td) draw_tex_centered(ui->r, td, cx[f], 410, 96, 56);
             draw_text_centered_xy(ui, ui->font_home_hdr ? ui->font_home_hdr : ui->font_xl,
                                   vals[f], cx[f], 318, (SDL_Color){244, 248, 255, 255});
         }
@@ -1860,14 +1876,14 @@ static void render_setup(UIContext *ui, const AppState *app) {
         snprintf(vals[0], sizeof(vals[0]), "%02d", app->setup_hour);
         snprintf(vals[1], sizeof(vals[1]), "%02d", app->setup_minute);
         for (int f = 0; f < 2; f++) {
-            bool hu = point_in_rect(px, py, cx[f] - 46, 206, 92, 44);
-            bool hd = point_in_rect(px, py, cx[f] - 46, 388, 92, 44);
-            if (ui->assets.setup_arrow_up) {
-                draw_tex_centered(ui->r, ui->assets.setup_arrow_up, cx[f], 228, hu ? 98 : 92, hu ? 48 : 44);
-            }
-            if (ui->assets.setup_arrow_down) {
-                draw_tex_centered(ui->r, ui->assets.setup_arrow_down, cx[f], 410, hd ? 98 : 92, hd ? 48 : 44);
-            }
+            bool hu = point_in_rect(px, py, cx[f] - 48, 200, 96, 56);
+            bool hd = point_in_rect(px, py, cx[f] - 48, 382, 96, 56);
+            SDL_Texture *tu = (hu && ui->assets.setup_arrow_up_hover)
+                ? ui->assets.setup_arrow_up_hover : ui->assets.setup_arrow_up;
+            SDL_Texture *td = (hd && ui->assets.setup_arrow_down_hover)
+                ? ui->assets.setup_arrow_down_hover : ui->assets.setup_arrow_down;
+            if (tu) draw_tex_centered(ui->r, tu, cx[f], 228, 96, 56);
+            if (td) draw_tex_centered(ui->r, td, cx[f], 410, 96, 56);
             draw_text_centered_xy(ui, ui->font_home_hdr ? ui->font_home_hdr : ui->font_xl,
                                   vals[f], cx[f], 318, (SDL_Color){244, 248, 255, 255});
         }
@@ -2163,7 +2179,11 @@ static void render_shop(UIContext *ui, const AppState *app, uint32_t ticks) {
     SDL_Rect bot_bg = {0, 592, LOGICAL_W, 128};
     SDL_RenderFillRect(ui->r, &bot_bg);
 
-    draw_text(ui, ui->font_xl, "Wii Shop Channel", 64, 24, (SDL_Color){0, 166, 235, 255}, 0, 0);
+    if (ui->assets.shop_logo) {
+        draw_tex(ui->r, ui->assets.shop_logo, 48, 6, 300, 75);
+    } else {
+        draw_text(ui, ui->font_xl, "Wii Shop Channel", 64, 24, (SDL_Color){0, 166, 235, 255}, 0, 0);
+    }
 
     /* Wii Points pill on top-right */
     char pts_buf[48];
@@ -2580,29 +2600,26 @@ static void render_home_menu(UIContext *ui, const AppState *app, uint32_t ticks)
 }
 
 static void render_error_display(UIContext *ui, const AppState *app) {
-    set_col(ui->r, 18, 20, 26, 255);
-    SDL_RenderClear(ui->r);
+    draw_wii_dark_scanlines(ui, 0, LOGICAL_H);
 
-    if (ui->assets.panel_card) {
-        SDL_SetTextureColorMod(ui->assets.panel_card, 44, 50, 66);
-        draw_tex(ui->r, ui->assets.panel_card, 150, 90, 980, 540);
-        SDL_SetTextureColorMod(ui->assets.panel_card, 255, 255, 255);
+    if (ui->assets.wii_dialog_box) {
+        draw_tex(ui->r, ui->assets.wii_dialog_box, 180, 120, 920, 400);
     } else {
-        set_col(ui->r, 34, 38, 48, 255);
-        SDL_Rect fb = {160, 100, 960, 520};
+        set_col(ui->r, 242, 245, 250, 255);
+        SDL_Rect fb = {180, 120, 920, 400};
         SDL_RenderFillRect(ui->r, &fb);
     }
 
     char hdr[96];
     snprintf(hdr, sizeof(hdr), "Error-Code: %s  (PFID 6 / COS-ERROR)", app->error_code);
-    draw_text(ui, ui->font_md, hdr, 640, 138, (SDL_Color){255, 130, 130, 255}, 1, 0);
-    draw_text(ui, ui->font_lg, app->error_title, 640, 194, (SDL_Color){255, 255, 255, 255}, 1, 860);
-    draw_text(ui, ui->font_md, app->error_body, 640, 286, (SDL_Color){215, 222, 232, 255}, 1, 860);
+    draw_text(ui, ui->font_md, hdr, 640, 162, (SDL_Color){196, 48, 56, 255}, 1, 0);
+    draw_text(ui, ui->font_lg, app->error_title, 640, 214, (SDL_Color){42, 52, 68, 255}, 1, 820);
+    draw_text(ui, ui->font_md, app->error_body, 640, 294, (SDL_Color){66, 78, 96, 255}, 1, 820);
 
     int px = (int)app->pointer_x;
     int py = (int)app->pointer_y;
-    draw_pill_button(ui, ERR_OK_X, ERR_OK_Y, ERR_OK_W, ERR_OK_H, "OK (Wii Menu)",
-                     point_in_rect(px, py, ERR_OK_X, ERR_OK_Y, ERR_OK_W, ERR_OK_H), true);
+    draw_back_pill(ui, ERR_OK_X, ERR_OK_Y, ERR_OK_W, ERR_OK_H, "OK (Wii Menu)",
+                   point_in_rect(px, py, ERR_OK_X, ERR_OK_Y, ERR_OK_W, ERR_OK_H));
 }
 
 void ui_render(UIContext *ui, const AppState *app, uint32_t ticks) {
@@ -3092,14 +3109,14 @@ void ui_handle_click(AppState *app, int x, int y) {
         } else if (app->setup_step == 4) {
             static const int cx[3] = {420, 620, 840};
             for (int f = 0; f < 3; f++) {
-                if (point_in_rect(x, y, cx[f] - 46, 206, 92, 44)) {
+                if (point_in_rect(x, y, cx[f] - 48, 200, 96, 56)) {
                     audio_play_sfx(SFX_KEY);
                     if (f == 0) app->setup_month = (app->setup_month % 12) + 1;
                     else if (f == 1) app->setup_day = (app->setup_day % 31) + 1;
                     else if (app->setup_year < 2050) app->setup_year++;
                     return;
                 }
-                if (point_in_rect(x, y, cx[f] - 46, 388, 92, 44)) {
+                if (point_in_rect(x, y, cx[f] - 48, 382, 96, 56)) {
                     audio_play_sfx(SFX_KEY);
                     if (f == 0) app->setup_month = (app->setup_month <= 1) ? 12 : app->setup_month - 1;
                     else if (f == 1) app->setup_day = (app->setup_day <= 1) ? 31 : app->setup_day - 1;
@@ -3110,13 +3127,13 @@ void ui_handle_click(AppState *app, int x, int y) {
         } else if (app->setup_step == 5) {
             static const int cx[2] = {520, 760};
             for (int f = 0; f < 2; f++) {
-                if (point_in_rect(x, y, cx[f] - 46, 206, 92, 44)) {
+                if (point_in_rect(x, y, cx[f] - 48, 200, 96, 56)) {
                     audio_play_sfx(SFX_KEY);
                     if (f == 0) app->setup_hour = (app->setup_hour + 1) % 24;
                     else app->setup_minute = (app->setup_minute + 1) % 60;
                     return;
                 }
-                if (point_in_rect(x, y, cx[f] - 46, 388, 92, 44)) {
+                if (point_in_rect(x, y, cx[f] - 48, 382, 96, 56)) {
                     audio_play_sfx(SFX_KEY);
                     if (f == 0) app->setup_hour = (app->setup_hour + 23) % 24;
                     else app->setup_minute = (app->setup_minute + 59) % 60;

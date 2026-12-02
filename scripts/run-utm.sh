@@ -125,6 +125,10 @@ if with_qmp:
 extra_args = [
     "-append",
     kernel_cmdline,
+    "-global",
+    "virtio-gpu-gl-pci.xres=1920",
+    "-global",
+    "virtio-gpu-gl-pci.yres=1080",
     "-virtfs",
     f"local,path={games_dir},mount_tag=cafeos_games,security_model=none,readonly=on",
 ]

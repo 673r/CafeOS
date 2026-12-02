@@ -17,6 +17,7 @@ mkdir -p "$WORKSPACE/os/tools/build"
 gcc -O2 -Wall -Wextra -o "$WORKSPACE/os/tools/build/cafeos-gpu-probe" "$WORKSPACE/os/tools/cafeos-gpu-probe.c"
 gcc -O2 -Wall -Wextra -o "$WORKSPACE/os/tools/build/cafeos-pad-bridge" "$WORKSPACE/os/tools/cafeos-pad-bridge.c"
 gcc -O2 -Wall -Wextra -o "$WORKSPACE/os/tools/build/cafeos-pad-probe" "$WORKSPACE/os/tools/cafeos-pad-probe.c" $(pkg-config --cflags --libs sdl2)
+gcc -O2 -Wall -Wextra -shared -fPIC -o "$WORKSPACE/os/tools/build/libcafeos-dolphin-noesc.so" "$WORKSPACE/os/tools/cafeos-dolphin-noesc.c" -ldl
 
 echo "[CafeOS Sync] Replaying/checking ext4 journal before injection..."
 e2fsck -fy "$ROOTFS_IMG" || true
@@ -43,6 +44,10 @@ set_inode_field /usr/bin/cafeos-pad-bridge mode 0100755
 rm /usr/bin/cafeos-pad-probe
 write $WORKSPACE/os/tools/build/cafeos-pad-probe /usr/bin/cafeos-pad-probe
 set_inode_field /usr/bin/cafeos-pad-probe mode 0100755
+
+rm /usr/lib/libcafeos-dolphin-noesc.so
+write $WORKSPACE/os/tools/build/libcafeos-dolphin-noesc.so /usr/lib/libcafeos-dolphin-noesc.so
+set_inode_field /usr/lib/libcafeos-dolphin-noesc.so mode 0100644
 
 rm /etc/systemd/system/cafe-iosd.service
 write $WORKSPACE/os/rootfs-overlay/etc/systemd/system/cafe-iosd.service /etc/systemd/system/cafe-iosd.service
@@ -121,6 +126,7 @@ done | debugfs -w "$ROOTFS_IMG" >/dev/null
 echo "[CafeOS Sync] Verifying injected files in $ROOTFS_IMG..."
 debugfs "$ROOTFS_IMG" -R "stat /usr/bin/cafe-iosd" | grep -E 'Type:|Mode:'
 debugfs "$ROOTFS_IMG" -R "stat /usr/bin/cafeos-shell" | grep -E 'Type:|Mode:'
+debugfs "$ROOTFS_IMG" -R "stat /usr/lib/libcafeos-dolphin-noesc.so" | grep -E 'Type:|Mode:'
 debugfs "$ROOTFS_IMG" -R "stat /usr/lib/aarch64-linux-gnu/libvulkan_virtio.so" | grep -E 'Type:|Mode:'
 debugfs "$ROOTFS_IMG" -R "stat /usr/share/vulkan/icd.d/virtio_icd.json" | grep -E 'Type:|Mode:'
 echo "[CafeOS Sync] Injection complete!"

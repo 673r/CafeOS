@@ -11,8 +11,8 @@ static void begin_channel_zoom(AppState *app, int slot, int idx) {
     int col = slot % 4;
     int row = slot / 4;
     app->zoom_slot = slot;
-    app->zoom_origin_x = (float)(106 + col * (256 + 16));
-    app->zoom_origin_y = (float)(58 + row * (140 + 12));
+    app->zoom_origin_x = (float)(107 + col * (256 + 14));
+    app->zoom_origin_y = (float)(52 + row * (140 + 12));
     app->zoom_origin_w = 256.0f;
     app->zoom_origin_h = 140.0f;
     app->zoom_progress = 0.01f;

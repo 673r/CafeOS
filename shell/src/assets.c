@@ -111,6 +111,8 @@ static const AssetEntry k_asset_table[] = {
     {offsetof(UIAssets, cursor_p1),            "cursor_p1.png"},
     {offsetof(UIAssets, cursor_p1_grab),       "cursor_p1_grab.png"},
     {offsetof(UIAssets, cursor_p1_hd),         "cursor_p1_hd.png"},
+    {offsetof(UIAssets, cursor_p1_shadow),     "cursor_p1_shadow.png"},
+    {offsetof(UIAssets, health_a_badge),       "health_a_badge.png"},
 
     {offsetof(UIAssets, bg_wii_pinstripe),     "bg_wii_pinstripe.png"},
     {offsetof(UIAssets, dock_bottom_bar),      "dock_bottom_bar.png"},
@@ -226,7 +228,9 @@ static const AssetEntry k_asset_table[] = {
     {offsetof(UIAssets, setup_welcome_wiimote), "setup_welcome_wiimote.png"},
     {offsetof(UIAssets, setup_lang_intro),      "setup_lang_intro.png"},
     {offsetof(UIAssets, setup_arrow_up),        "setup_arrow_up.png"},
+    {offsetof(UIAssets, setup_arrow_up_hover),  "setup_arrow_up_hover.png"},
     {offsetof(UIAssets, setup_arrow_down),      "setup_arrow_down.png"},
+    {offsetof(UIAssets, setup_arrow_down_hover),"setup_arrow_down_hover.png"},
     {offsetof(UIAssets, kb_key_idle),           "kb_key_idle.png"},
     {offsetof(UIAssets, kb_key_wide),           "kb_key_wide.png"},
     {offsetof(UIAssets, kb_btn_cyan),           "kb_btn_cyan.png"},
