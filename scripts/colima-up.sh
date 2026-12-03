@@ -16,9 +16,9 @@ else
     --root-disk 6 \
     --vm-type vz \
     --vz-rosetta \
-    --mount /Volumes/MUFO2/CafeOS:w \
+    --mount "$CAFEOS_ROOT:w" \
     --mount-type virtiofs
 fi
 
 docker info --format 'Docker Server {{.ServerVersion}} ({{.Architecture}}, {{.OSType}})'
-df -h /Volumes/MUFO2 /
+df -h "$CAFEOS_ROOT" /

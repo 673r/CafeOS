@@ -27,23 +27,25 @@ mkdir -p "$WORKSPACE/os/tools/build"
 gcc -O2 -Wall -Wextra -o "$WORKSPACE/os/tools/build/cafeos-gpu-probe" "$WORKSPACE/os/tools/cafeos-gpu-probe.c"
 gcc -O2 -Wall -Wextra -o "$WORKSPACE/os/tools/build/cafeos-pad-bridge" "$WORKSPACE/os/tools/cafeos-pad-bridge.c"
 gcc -O2 -Wall -Wextra -o "$WORKSPACE/os/tools/build/cafeos-pad-probe" "$WORKSPACE/os/tools/cafeos-pad-probe.c" $(pkg-config --cflags --libs sdl2)
-gcc -O2 -Wall -Wextra -shared -fPIC -o "$WORKSPACE/os/tools/build/libcafeos-dolphin-noesc.so" "$WORKSPACE/os/tools/cafeos-dolphin-noesc.c" -ldl
+gcc -O2 -Wall -Wextra -shared -fPIC -o "$WORKSPACE/os/tools/build/libcafeos-dolphin-noesc.so" "$WORKSPACE/os/tools/cafeos-dolphin-noesc.c" -lX11 -ldl
 
 # 2. Bootstrap minimal Debian appliance rootfs
 KERNEL_PKG="linux-image-$TARGET_ARCH"
 BASE_PKGS=(
     systemd systemd-sysv libpam-systemd dbus udev kmod initramfs-tools
-    "$KERNEL_PKG" sudo locales iproute2
+    "$KERNEL_PKG" sudo locales iproute2 rfkill
     cage seatd libgl1-mesa-dri libegl-mesa0 mesa-vulkan-drivers libsdl2-2.0-0 libsdl2-ttf-2.0-0
     fonts-dejavu-core
     pipewire pipewire-alsa wireplumber alsa-utils
-    bluez network-manager udisks2
+    bluez network-manager wpasupplicant wireless-regdb
+    firmware-brcm80211 firmware-realtek firmware-iwlwifi firmware-atheros firmware-mediatek firmware-linux-free
 )
 
 PKG_CSV="$(IFS=,; echo "${BASE_PKGS[*]}")"
 echo "[CafeOS Build] Running mmdebstrap ($SUITE, $TARGET_ARCH)..."
 mmdebstrap \
     --variant=minbase \
+    --components=main,non-free-firmware \
     --architectures="$TARGET_ARCH" \
     --aptopt='APT::Install-Recommends "false"' \
     --aptopt='APT::Install-Suggests "false"' \
@@ -70,7 +72,7 @@ install -D -m 0644 "$WORKSPACE/os/tools/build/libcafeos-dolphin-noesc.so" "$ROOT
 mkdir -p "$ROOTFS_DIR/usr/share/cafeos/ui" "$ROOTFS_DIR/usr/share/cafeos/shaders"
 cp -a "$WORKSPACE/shell/assets/ui/"*.png "$ROOTFS_DIR/usr/share/cafeos/ui/"
 cp -a "$WORKSPACE/os/rootfs-overlay/." "$ROOTFS_DIR/"
-chmod 0755 "$ROOTFS_DIR/usr/local/bin/cafeos-session.sh" "$ROOTFS_DIR/usr/local/bin/cafeos-sysctl.sh"
+chmod 0755 "$ROOTFS_DIR/usr/local/bin/cafeos-session.sh" "$ROOTFS_DIR/usr/local/bin/cafeos-launch-dolphin.sh" "$ROOTFS_DIR/usr/local/bin/cafeos-sysctl.sh"
 chmod 0440 "$ROOTFS_DIR/etc/sudoers.d/cafeos"
 
 # 5. Configure hostname, user, services, fstab, and initramfs modules
@@ -94,6 +96,9 @@ xhci_pci
 usbhid
 ext4
 hid-wiimote
+hid-playstation
+hid-nintendo
+xpad
 EOF
 
 chroot "$ROOTFS_DIR" /bin/bash -e <<'CHROOT_EOF'
@@ -109,12 +114,21 @@ done
 mkdir -p /var/lib/cafeos/games /var/lib/cafeos/nand /media
 chown -R cafeos:cafeos /var/lib/cafeos
 
-systemctl mask getty@tty1.service || true
-systemctl enable cafe-iosd.service || true
+for unit in \
+    getty@tty1.service getty@tty2.service getty@tty3.service \
+    getty@tty4.service getty@tty5.service getty@tty6.service \
+    console-getty.service cafe-iosd.service NetworkManager-wait-online.service \
+    apt-daily.timer apt-daily-upgrade.timer dpkg-db-backup.timer \
+    fstrim.timer systemd-pstore.service; do
+    systemctl disable "$unit" >/dev/null 2>&1 || true
+    systemctl mask "$unit" >/dev/null 2>&1 || true
+done
+systemctl enable cafeos-games-mount.service || true
 systemctl enable cafeos-pad-bridge.service || true
 systemctl enable cafeos-shell.service
 systemctl enable NetworkManager.service || true
 systemctl enable bluetooth.service || true
+ln -sf /usr/lib/systemd/system/bluetooth.service /etc/systemd/system/multi-user.target.wants/bluetooth.service
 systemctl enable seatd.service || true
 
 update-initramfs -u -k all
@@ -169,7 +183,7 @@ set timeout=1
 set default=0
 search --no-floppy --label --set=root CAFEOS_ROOT
 menuentry "CafeOS (Wii Edition)" {
-    linux /boot/vmlinuz root=LABEL=CAFEOS_ROOT rw quiet loglevel=3 vt.global_cursor_default=0
+    linux /boot/vmlinuz root=LABEL=CAFEOS_ROOT rw quiet loglevel=0 rd.systemd.show_status=false systemd.show_status=false vt.global_cursor_default=0
     initrd /boot/initrd.img
 }
 EOF
@@ -191,7 +205,7 @@ dd if="$ESP_IMG" of="$DISK_IMG" bs=1M seek=1 conv=notrunc status=none
 dd if="$OUT_DIR/rootfs.ext4" of="$DISK_IMG" bs=1M seek=$((1 + ESP_MB)) conv=notrunc status=none
 fi
 
-# Clean work dir to save space on MUFO2
+# Clean work dir to save disk space
 rm -rf "$WORK_DIR"
 
 echo "[CafeOS Build] Done! Artifacts in $OUT_DIR:"

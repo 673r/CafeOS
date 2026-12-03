@@ -1,18 +1,52 @@
+# Tooling & Build Outputs
 .tooling/
 build/
-0000000100000002/
-shell/assets/raw/
+shell/build/
+services/*/build/
+os/tools/build/
+__pycache__/
+*.pyc
+*.pyo
+*.o
+*.so
+!os/rootfs-overlay/usr/lib/aarch64-linux-gnu/libvulkan_virtio.so
+
+# Disk / VM / Package / Media Binaries
 *.img
+*.iso
 *.qcow2
 *.ppm
 *.png
-shell/build/
+*.mp4
+*.deb
+*.7z
+*.zip
+*.tar.gz
+*.tar.xz
+*.app/
+
+# Clean-Room Nintendo / User NAND / Game Assets
+0000000100000002*/
+shell/assets/raw/
 games/*.iso
 games/*.rvz
 games/*.wbfs
 games/*.gcm
+games/*.gcz
+games/*.ciso
 games/*.dol
 games/*.elf
 games/*.wad
+games/*.7z
+games/*.app/
+keys.bin
+*.tik
+*.tmd
+cert.sys
+SYSCONF
+nand/
+
+# macOS & Stray Personal Files
 .DS_Store
-*.mp4
+*.jnlp
+*.jar

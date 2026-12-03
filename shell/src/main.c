@@ -11,8 +11,8 @@ static void begin_channel_zoom(AppState *app, int slot, int idx) {
     int col = slot % 4;
     int row = slot / 4;
     app->zoom_slot = slot;
-    app->zoom_origin_x = (float)(107 + col * (256 + 14));
-    app->zoom_origin_y = (float)(52 + row * (140 + 12));
+    app->zoom_origin_x = (float)(108 + col * (256 + 14));
+    app->zoom_origin_y = (float)(61 + row * (140 + 12));
     app->zoom_origin_w = 256.0f;
     app->zoom_origin_h = 140.0f;
     app->zoom_progress = 0.01f;
@@ -149,7 +149,7 @@ static void handle_key(AppState *app, SDL_Keycode sym) {
             audio_play_sfx(SFX_SELECT);
             app->transition_alpha = 0.5f;
             app->screen = SCREEN_WII_OPTIONS;
-            set_focus_pointer(app, 928, 334, false);
+            set_focus_pointer(app, 927, 351, false);
             return;
         }
         if (sym == SDLK_m) {
@@ -162,6 +162,8 @@ static void handle_key(AppState *app, SDL_Keycode sym) {
         if ((sym == SDLK_PAGEUP || sym == SDLK_q) && app->current_page > 0) {
             app->prev_page = app->current_page;
             app->current_page--;
+            app->page_slide_t = 0.0f;
+            app->page_slide_dir = -1;
             app->page_slide_x = -(float)LOGICAL_W;
             audio_play_sfx(SFX_PAGE_FLIP);
             return;
@@ -169,6 +171,8 @@ static void handle_key(AppState *app, SDL_Keycode sym) {
         if ((sym == SDLK_PAGEDOWN || sym == SDLK_e) && app->current_page < MAX_PAGES - 1) {
             app->prev_page = app->current_page;
             app->current_page++;
+            app->page_slide_t = 0.0f;
+            app->page_slide_dir = 1;
             app->page_slide_x = (float)LOGICAL_W;
             audio_play_sfx(SFX_PAGE_FLIP);
             return;
@@ -179,6 +183,8 @@ static void handle_key(AppState *app, SDL_Keycode sym) {
             else if ((app->selected_slot % 4) == 3 && app->current_page < MAX_PAGES - 1) {
                 app->prev_page = app->current_page;
                 app->current_page++;
+                app->page_slide_t = 0.0f;
+                app->page_slide_dir = 1;
                 app->page_slide_x = (float)LOGICAL_W;
                 app->selected_slot -= 3;
                 audio_play_sfx(SFX_PAGE_FLIP);
@@ -193,6 +199,8 @@ static void handle_key(AppState *app, SDL_Keycode sym) {
             else if ((app->selected_slot % 4) == 0 && app->current_page > 0) {
                 app->prev_page = app->current_page;
                 app->current_page--;
+                app->page_slide_t = 0.0f;
+                app->page_slide_dir = -1;
                 app->page_slide_x = -(float)LOGICAL_W;
                 app->selected_slot += 3;
                 audio_play_sfx(SFX_PAGE_FLIP);
@@ -348,11 +356,15 @@ static void handle_key(AppState *app, SDL_Keycode sym) {
                 audio_play_sfx(SFX_PAGE_FLIP);
                 app->prev_settings_page = app->settings_page;
                 app->settings_page = 0;
+                app->settings_slide_t = 0.0f;
+                app->settings_slide_dir = -1;
                 app->settings_slide_x = -(float)LOGICAL_W;
             } else if ((sym == SDLK_RIGHT || sym == SDLK_PAGEDOWN) && app->settings_page < 1) {
                 audio_play_sfx(SFX_PAGE_FLIP);
                 app->prev_settings_page = app->settings_page;
                 app->settings_page = 1;
+                app->settings_slide_t = 0.0f;
+                app->settings_slide_dir = 1;
                 app->settings_slide_x = (float)LOGICAL_W;
             } else if (sym == SDLK_RETURN || sym == SDLK_SPACE) {
                 ui_handle_click(app, rows[cur][0], rows[cur][1]);
@@ -442,7 +454,7 @@ static void handle_key(AppState *app, SDL_Keycode sym) {
         }
     } else if (app->screen == SCREEN_ERROR_DISPLAY) {
         if (sym == SDLK_RETURN || sym == SDLK_SPACE) {
-            ui_handle_click(app, 640, 544);
+            ui_handle_click(app, 640, 637);
         }
     }
 }
@@ -542,6 +554,13 @@ int main(int argc, char **argv) {
     fflush(stdout);
     fprintf(stderr, "CAFEOS_SHELL_READY\n");
     fflush(stderr);
+
+    const char *force_native = getenv("CAFEOS_FORCE_NATIVE_SHELL");
+    if (app.sys.nand_present && (!force_native || strcmp(force_native, "1") != 0)) {
+        fprintf(stderr, "CAFEOS_AUTOBOOT_REAL_NAND\n");
+        fflush(stderr);
+        sys_launch_nand(&app);
+    }
 
     Uint32 last_ticks = SDL_GetTicks();
     while (!app.should_quit) {

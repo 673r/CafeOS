@@ -109,7 +109,7 @@ int main(int argc, char **argv) {
             is_virtio = v;
             param3d = p3d;
             ioctl_rc = rc;
-            if (is_virtio)
+            if (is_virtio || strncmp(candidates[i], "/dev/dri/renderD", 16) == 0)
                 break;
         }
     }

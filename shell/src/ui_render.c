@@ -8,9 +8,9 @@
 #include <string.h>
 #include <time.h>
 
-/* Grid & Dock Geometry (1280x720 logical space, 1-to-1 Wii 4.3 Wii_Menu.png proportions) */
-#define GRID_X0 107
-#define GRID_Y0 52
+/* Grid & Dock Geometry (1280x720 logical space, exact NW4R 16:9 832x456 System Menu 4.3E) */
+#define GRID_X0 108
+#define GRID_Y0 61
 #define TILE_W 256
 #define TILE_H 140
 #define TILE_GAP_X 14
@@ -27,96 +27,96 @@
 #define DOCK_Y 520
 #define DOCK_H 200
 
-#define BTN_WII_CX 116
-#define BTN_WII_CY 614
-#define BTN_WII_R 59
+#define BTN_WII_CX 115
+#define BTN_WII_CY 606
+#define BTN_WII_R 62
 
-#define BTN_SD_X 232
-#define BTN_SD_Y 598
-#define BTN_SD_W 58
-#define BTN_SD_H 72
+#define BTN_SD_X 222
+#define BTN_SD_Y 582
+#define BTN_SD_W 68
+#define BTN_SD_H 84
 
-#define BTN_MAIL_CX 1164
-#define BTN_MAIL_CY 614
-#define BTN_MAIL_R 59
+#define BTN_MAIL_CX 1165
+#define BTN_MAIL_CY 606
+#define BTN_MAIL_R 62
 
-#define BTN_PREV_CX 46
-#define BTN_PREV_CY 268
-#define BTN_NEXT_CX 1234
-#define BTN_NEXT_CY 268
-#define BTN_ARROW_R 36
+#define BTN_PREV_CX 62
+#define BTN_PREV_CY 276
+#define BTN_NEXT_CX 1220
+#define BTN_NEXT_CY 276
+#define BTN_ARROW_R 44
 
-/* Preview Geometry (exact unified CRT frame + lower silver pinstriped tray) */
+/* Preview Geometry (exact my_ChTop_a.brlyt CRT frame + y=536 silver pinstriped tray) */
 #define PREVIEW_BANNER_X 18
 #define PREVIEW_BANNER_Y 10
 #define PREVIEW_BANNER_W 1244
-#define PREVIEW_BANNER_H 536
+#define PREVIEW_BANNER_H 528
 #define PREVIEW_FRAME_X 0
 #define PREVIEW_FRAME_Y 0
 #define PREVIEW_FRAME_W 1280
 #define PREVIEW_FRAME_H 720
-#define PREVIEW_BACK_X 250
-#define PREVIEW_BACK_Y 586
-#define PREVIEW_BACK_W 340
-#define PREVIEW_BACK_H 92
-#define PREVIEW_START_X 690
-#define PREVIEW_START_Y 586
-#define PREVIEW_START_W 340
-#define PREVIEW_START_H 92
+#define PREVIEW_BACK_X 243
+#define PREVIEW_BACK_Y 557
+#define PREVIEW_BACK_W 372
+#define PREVIEW_BACK_H 112
+#define PREVIEW_START_X 665
+#define PREVIEW_START_Y 557
+#define PREVIEW_START_W 372
+#define PREVIEW_START_H 112
 #define PREVIEW_PREV_CX 54
-#define PREVIEW_PREV_CY 280
+#define PREVIEW_PREV_CY 276
 #define PREVIEW_NEXT_CX 1226
-#define PREVIEW_NEXT_CY 280
+#define PREVIEW_NEXT_CY 276
 #define PREVIEW_ARROW_R 44
 
-/* Wii Options & Subscreen Geometry (1-to-1 wii_options_exact.png & datamgmt_clean.png) */
-#define OPT_DATA_CX 352
-#define OPT_SET_CX 928
-#define OPT_BUBBLE_CY 334
-#define OPT_CARD_W 336
-#define OPT_CARD_H 286
-#define OPT_BACK_X 124
-#define OPT_BACK_Y 604
-#define OPT_BACK_W 280
-#define OPT_BACK_H 78
+/* Wii Options & Subscreen Geometry (exact it_ObjSetUp_a.brlyt & it_Button_a.brlyt) */
+#define OPT_DATA_CX 353
+#define OPT_SET_CX 927
+#define OPT_BUBBLE_CY 351
+#define OPT_CARD_W 394
+#define OPT_CARD_H 316
+#define OPT_BACK_X 119
+#define OPT_BACK_Y 587
+#define OPT_BACK_W 335
+#define OPT_BACK_H 101
 
-/* HOME Menu authentic geometry (1-to-1 media_1796149146156_fe783a7f.png) */
+/* HOME Menu authentic geometry (exact th_HomeBtn_d.brlyt) */
 #define HOME_CLOSE_X 978
-#define HOME_CLOSE_Y 32
+#define HOME_CLOSE_Y 20
 #define HOME_CLOSE_W 276
 #define HOME_CLOSE_H 74
-#define HOME_BTN_W 404
-#define HOME_BTN_H 162
+#define HOME_BTN_W 400
+#define HOME_BTN_H 161
 #define HOME_MENU_X 148
 #define HOME_MENU_Y 152
-#define HOME_RESET_X 728
+#define HOME_RESET_X 732
 #define HOME_RESET_Y 152
-#define HOME_GUIDE_X 438
+#define HOME_GUIDE_X 440
 #define HOME_GUIDE_Y 346
-#define HOME_WM_SET_X 400
-#define HOME_WM_SET_Y 618
-#define HOME_WM_SET_W 560
-#define HOME_WM_SET_H 74
+#define HOME_WM_SET_X 360
+#define HOME_WM_SET_Y 592
+#define HOME_WM_SET_W 680
+#define HOME_WM_SET_H 112
 
-/* Shared Subscreen & Modal Geometry */
+/* Shared Subscreen & Modal Geometry (exact my_DialogWindow_b.brlyt) */
 #define SUB_PANEL_X 50
 #define SUB_PANEL_Y 28
 #define SUB_PANEL_W 1180
-#define SUB_PANEL_H 568
-#define SUB_BACK_X 64
-#define SUB_BACK_Y 616
-#define SUB_BACK_W 200
-#define SUB_BACK_H 60
+#define SUB_PANEL_H 566
+#define SUB_BACK_X 119
+#define SUB_BACK_Y 587
+#define SUB_BACK_W 335
+#define SUB_BACK_H 101
 
 #define MSG_BACK_X 72
 #define MSG_BACK_Y 608
 #define MSG_BACK_W 220
 #define MSG_BACK_H 64
 
-#define ERR_OK_X 490
-#define ERR_OK_Y 556
-#define ERR_OK_W 300
-#define ERR_OK_H 78
+#define ERR_OK_X 472
+#define ERR_OK_Y 587
+#define ERR_OK_W 335
+#define ERR_OK_H 101
 
 #define TEXT_CACHE_CAP 128
 
@@ -661,22 +661,45 @@ static void draw_channel_banner_art(UIContext *ui, const ChannelSlot *ch,
                 draw_tex_centered(ui->r, dtex, dcx, dcy, dw, dh);
             }
         } else {
-            /* Clean white studio floor matching Wii Disc Channel Preview (no flat cyan box, clear room below reflections) */
-            set_col(ui->r, 248, 250, 252, 255);
-            SDL_Rect top_w = {x, y, w, (h * 3) / 5};
+            /* Exact my_DiskCh_a_R.brlyt studio backdrop + BackMask1 horizon + BackMask2 floor + contact shadows + reflections */
+            int horizon_y = y + (int)lroundf((float)h * 0.557f); /* ~294px in 528px banner */
+            int band_h = (int)lroundf((float)h * 0.178f);        /* ~94px BackMask1 band */
+            set_col(ui->r, 250, 251, 253, 255);
+            SDL_Rect top_w = {x, y, w, horizon_y - y};
             SDL_RenderFillRect(ui->r, &top_w);
-            set_col(ui->r, 230, 234, 240, 255);
-            SDL_Rect flr = {x, y + (h * 3) / 5, w, h - (h * 3) / 5};
+
+            for (int sy = 0; sy < band_h; sy++) {
+                float u = (float)sy / (float)fmaxf(1.0f, (float)(band_h - 1));
+                Uint8 vr = (Uint8)(248.0f - 22.0f * u);
+                Uint8 vg = (Uint8)(250.0f - 19.0f * u);
+                Uint8 vb = (Uint8)(252.0f - 15.0f * u);
+                set_col(ui->r, vr, vg, vb, 255);
+                SDL_Rect row = {x, horizon_y + sy, w, 1};
+                SDL_RenderFillRect(ui->r, &row);
+            }
+
+            set_col(ui->r, 226, 231, 237, 255);
+            SDL_Rect flr = {x, horizon_y + band_h, w, y + h - (horizon_y + band_h)};
             SDL_RenderFillRect(ui->r, &flr);
 
-            /* Side-by-side gently spinning Wii Disc (left) + GameCube mini disc (right) + floor reflections */
+            /* Side-by-side spinning Wii Disc (228px) + GameCube mini disc (150px, exact 1.52:1) + soft oval shadows + reflections */
             int dcx = x + (int)lroundf((float)w * 0.37f);
-            int dcy = y + (int)lroundf((float)h * 0.36f);
-            int dsz = 196;
+            int dcy = y + (int)lroundf((float)h * 0.355f);
+            int dsz = 228;
+            int gsz = 150;
+            int gcx = x + (int)lroundf((float)w * 0.65f);
+            int gcy = y + (int)lroundf((float)h * 0.425f);
+            int shade_y = y + (int)lroundf((float)h * 0.61f);
+
+            if (ui->assets.disc_shadow) {
+                draw_tex_centered(ui->r, ui->assets.disc_shadow, dcx, shade_y, dsz - 12, 16);
+                draw_tex_centered(ui->r, ui->assets.disc_shadow, gcx, shade_y, gsz - 8, 12);
+            }
+
             double deg = fmod(t * 36.0, 360.0);
             if (ui->assets.disc_spinner) {
-                SDL_Rect ref = {dcx - dsz / 2, dcy + dsz / 2 + 4, dsz, dsz / 2};
-                SDL_SetTextureAlphaMod(ui->assets.disc_spinner, 36);
+                SDL_Rect ref = {dcx - dsz / 2, shade_y + 10, dsz, (dsz * 38) / 100};
+                SDL_SetTextureAlphaMod(ui->assets.disc_spinner, 38);
                 SDL_RenderCopyEx(ui->r, ui->assets.disc_spinner, NULL, &ref, 0.0, NULL, SDL_FLIP_VERTICAL);
                 SDL_SetTextureAlphaMod(ui->assets.disc_spinner, 255);
 
@@ -684,11 +707,8 @@ static void draw_channel_banner_art(UIContext *ui, const ChannelSlot *ch,
                 SDL_RenderCopyEx(ui->r, ui->assets.disc_spinner, NULL, &dst, deg, NULL, SDL_FLIP_NONE);
             }
             if (ui->assets.disc_gc_mini) {
-                int gsz = 112;
-                int gcx = x + (int)lroundf((float)w * 0.65f);
-                int gcy = y + (int)lroundf((float)h * 0.40f);
-                SDL_Rect gref = {gcx - gsz / 2, gcy + gsz / 2 + 4, gsz, gsz / 2};
-                SDL_SetTextureAlphaMod(ui->assets.disc_gc_mini, 36);
+                SDL_Rect gref = {gcx - gsz / 2, shade_y + 10, gsz, (gsz * 38) / 100};
+                SDL_SetTextureAlphaMod(ui->assets.disc_gc_mini, 38);
                 SDL_RenderCopyEx(ui->r, ui->assets.disc_gc_mini, NULL, &gref, 0.0, NULL, SDL_FLIP_VERTICAL);
                 SDL_SetTextureAlphaMod(ui->assets.disc_gc_mini, 255);
 
@@ -696,7 +716,7 @@ static void draw_channel_banner_art(UIContext *ui, const ChannelSlot *ch,
                 SDL_RenderCopyEx(ui->r, ui->assets.disc_gc_mini, NULL, &gdst, -deg * 0.8, NULL, SDL_FLIP_NONE);
             }
             draw_text_centered_xy(ui, ui->font_lg, "Select Start to open Game Library.",
-                                  x + w / 2, y + (int)lroundf((float)h * 0.86f),
+                                  x + w / 2, y + (int)lroundf((float)h * 0.89f),
                                   (SDL_Color){92, 98, 108, 255});
         }
         SDL_RenderSetClipRect(ui->r, NULL);
@@ -797,37 +817,43 @@ static void draw_white_warning_triangle(SDL_Renderer *r, int cx, int cy) {
     SDL_RenderFillRect(r, &dot);
 }
 
-static void render_health(UIContext *ui, uint32_t ticks) {
+static void render_health(UIContext *ui, const AppState *app, uint32_t ticks) {
     set_col(ui->r, 0, 0, 0, 255);
     SDL_RenderClear(ui->r);
+
+    /* Exact it_Has_a_SeenIn.brlan 30-frame (0.500s) fade-in */
+    uint32_t elapsed = (ticks >= app->health_start_tick) ? (ticks - app->health_start_tick) : 500;
+    float fade_in = fminf(1.0f, (float)elapsed / 500.0f);
+    Uint8 ha = (Uint8)(fade_in * 255.0f);
 
     draw_white_warning_triangle(ui->r, 342, 118);
 
     draw_text(ui, ui->font_health_hdr ? ui->font_health_hdr : ui->font_lg,
               "WARNING-HEALTH AND SAFETY", 662, 102,
-              (SDL_Color){255, 255, 255, 255}, 1, 0);
+              (SDL_Color){255, 255, 255, ha}, 1, 0);
 
     draw_text(ui, ui->font_health_body ? ui->font_health_body : ui->font_md,
               "BEFORE PLAYING, READ YOUR OPERATIONS",
-              640, 226, (SDL_Color){248, 249, 252, 255}, 1, 0);
+              640, 226, (SDL_Color){248, 249, 252, ha}, 1, 0);
     draw_text(ui, ui->font_health_body ? ui->font_health_body : ui->font_md,
               "MANUAL FOR IMPORTANT INFORMATION",
-              640, 262, (SDL_Color){248, 249, 252, 255}, 1, 0);
+              640, 262, (SDL_Color){248, 249, 252, ha}, 1, 0);
     draw_text(ui, ui->font_health_body ? ui->font_health_body : ui->font_md,
               "ABOUT YOUR HEALTH AND SAFETY.",
-              640, 298, (SDL_Color){248, 249, 252, 255}, 1, 0);
+              640, 298, (SDL_Color){248, 249, 252, ha}, 1, 0);
 
-    draw_text(ui, ui->font_sm, "Also online at", 640, 412, (SDL_Color){236, 238, 242, 255}, 1, 0);
-    draw_text(ui, ui->font_md, "cafeos.local/healthsafety/", 640, 444, (SDL_Color){246, 248, 252, 255}, 1, 0);
+    draw_text(ui, ui->font_sm, "Also online at", 640, 412, (SDL_Color){236, 238, 242, ha}, 1, 0);
+    draw_text(ui, ui->font_md, "cafeos.local/healthsafety/", 640, 444, (SDL_Color){246, 248, 252, ha}, 1, 0);
 
-    int pulse = (int)(185.0 + 70.0 * sin((double)ticks * 0.00628));
-    if (pulse > 255) pulse = 255;
-    if (pulse < 120) pulse = 120;
-    SDL_Color pcol = {255, 255, 255, (Uint8)pulse};
-    draw_text_centered_xy(ui, ui->font_lg, "Press      to continue.", 640, 588, pcol);
-    int acx = 602, acy = 588;
+    /* Exact it_Has_a_Push.brlan 60-frame (1.000s) smooth cosine pulse at Push_EU_ENG y=651 */
+    double phase = fmod((double)ticks * 0.001, 1.0);
+    float pulse_f = 0.42f + 0.58f * (0.5f - 0.5f * cosf((float)(phase * 6.28318530717958647692)));
+    Uint8 pa = (Uint8)(pulse_f * fade_in * 255.0f);
+    SDL_Color pcol = {255, 255, 255, pa};
+    draw_text_centered_xy(ui, ui->font_lg, "Press      to continue.", 640, 651, pcol);
+    int acx = 602, acy = 651;
     if (ui->assets.health_a_badge) {
-        SDL_SetTextureAlphaMod(ui->assets.health_a_badge, (Uint8)pulse);
+        SDL_SetTextureAlphaMod(ui->assets.health_a_badge, pa);
         draw_tex_centered(ui->r, ui->assets.health_a_badge, acx, acy, 34, 34);
         SDL_SetTextureAlphaMod(ui->assets.health_a_badge, 255);
     } else {
@@ -843,7 +869,7 @@ static void draw_wii_lcd_clock(UIContext *ui, const AppState *app, uint32_t tick
     float cf = app ? app->boot_clock_fade : 1.0f;
     if (cf < 0.45f) {
         Uint8 wa = (Uint8)((1.0f - cf / 0.45f) * 255.0f);
-        draw_text_centered_xy(ui, ui->font_lg, "Wii Menu", 640, 554, (SDL_Color){42, 182, 240, wa});
+        draw_text_centered_xy(ui, ui->font_lg, "Wii Menu", 640, 553, (SDL_Color){42, 182, 240, wa});
     }
 
     if (cf > 0.25f) {
@@ -853,17 +879,25 @@ static void draw_wii_lcd_clock(UIContext *ui, const AppState *app, uint32_t tick
         int h12 = h24 % 12;
         if (h12 == 0) h12 = 12;
         int m = tm_now.tm_min;
-        bool colon_on = ((ticks / 500) % 2) == 0;
+
+        /* Exact my_Clock_a_Min.brlan 66-frame (1.100s) colon alpha curve */
+        float fr = fmodf((float)ticks * 0.06f, 66.0f);
+        float colon_f = 1.0f;
+        if (fr < 5.0f) colon_f = 1.0f - (fr / 5.0f);
+        else if (fr < 53.0f) colon_f = 0.0f;
+        else if (fr < 63.0f) colon_f = (fr - 53.0f) / 10.0f;
+        Uint8 colon_a = (Uint8)((float)ca * colon_f);
 
         if (ui->assets.clock_digits[0] && ui->assets.clock_colon) {
-            int dw = 32, dh = 50, cw = 16;
+            /* Exact my_Clock_a.brlyt N_Clock1 centered at (640, 553) */
+            int dw = 38, dh = 58, cw = 18;
             int d0 = h12 / 10;
             int d1 = h12 % 10;
             int m0 = m / 10;
             int m1 = m % 10;
-            int total_w = (d0 > 0 ? dw : 0) + dw + cw + dw + dw + 42;
+            int total_w = (d0 > 0 ? dw : 0) + dw + cw + dw + dw + 52;
             int x = 640 - total_w / 2;
-            int y = 528;
+            int y = 524;
 
             if (d0 > 0 && ui->assets.clock_digits[d0]) {
                 SDL_SetTextureAlphaMod(ui->assets.clock_digits[d0], ca);
@@ -875,8 +909,8 @@ static void draw_wii_lcd_clock(UIContext *ui, const AppState *app, uint32_t tick
             draw_tex(ui->r, ui->assets.clock_digits[d1], x, y, dw, dh);
             SDL_SetTextureAlphaMod(ui->assets.clock_digits[d1], 255);
             x += dw;
-            if (colon_on) {
-                SDL_SetTextureAlphaMod(ui->assets.clock_colon, ca);
+            if (colon_a > 2) {
+                SDL_SetTextureAlphaMod(ui->assets.clock_colon, colon_a);
                 draw_tex(ui->r, ui->assets.clock_colon, x - 2, y, cw + 4, dh);
                 SDL_SetTextureAlphaMod(ui->assets.clock_colon, 255);
             }
@@ -892,22 +926,23 @@ static void draw_wii_lcd_clock(UIContext *ui, const AppState *app, uint32_t tick
             SDL_Texture *ampm = is_pm ? ui->assets.clock_pm : ui->assets.clock_am;
             if (ampm) {
                 SDL_SetTextureAlphaMod(ampm, ca);
-                draw_tex(ui->r, ampm, x, y + 25, 38, 24);
+                draw_tex(ui->r, ampm, x, y + 28, 48, 30);
                 SDL_SetTextureAlphaMod(ampm, 255);
             }
         } else {
+            bool colon_on = colon_f > 0.5f;
             char clock_buf[32];
             snprintf(clock_buf, sizeof(clock_buf), colon_on ? "%d:%02d %s" : "%d %02d %s",
                      h12, m, is_pm ? "PM" : "AM");
-            draw_text(ui, ui->font_clock, clock_buf, 640, 528, (SDL_Color){114, 118, 126, ca}, 1, 0);
+            draw_text(ui, ui->font_clock, clock_buf, 640, 524, (SDL_Color){114, 118, 126, ca}, 1, 0);
         }
     }
 
     char wday[16], date_buf[48];
     strftime(wday, sizeof(wday), "%a", &tm_now);
     snprintf(date_buf, sizeof(date_buf), "%s %d/%d", wday, tm_now.tm_mon + 1, tm_now.tm_mday);
-    draw_text(ui, ui->font_xl ? ui->font_xl : ui->font_lg, date_buf, 640, 620,
-              (SDL_Color){100, 104, 112, 255}, 1, 0);
+    draw_text_centered_xy(ui, ui->font_xl ? ui->font_xl : ui->font_lg, date_buf, 640, 626,
+                          (SDL_Color){100, 104, 112, 255});
 }
 
 static void render_grid_page(UIContext *ui, const AppState *app, int page, int offset_x,
@@ -999,38 +1034,39 @@ static void render_grid(UIContext *ui, const AppState *app, uint32_t ticks) {
         render_grid_page(ui, app, app->current_page, 0, ticks, true);
     }
 
-    /* Smooth fading floating tooltip pill below hovered occupied channel */
+    /* Exact my_IplTopBalloon_a_BalloonInOut.brlan: 6f scale 0.90 -> 1.00 + fade 0 -> 255 */
     if (app->tooltip_slot >= 0 && app->tooltip_alpha > 0.02f && fabsf(app->page_slide_x) < 2.0f) {
         int col = app->tooltip_slot % 4;
         int row = app->tooltip_slot / 4;
         int tx = GRID_X0 + col * (TILE_W + TILE_GAP_X) + TILE_W / 2;
-        int ty = (row == 2)
-            ? (GRID_Y0 + row * (TILE_H + TILE_GAP_Y) + TILE_H + 2)
-            : (GRID_Y0 + row * (TILE_H + TILE_GAP_Y) + TILE_H + 6);
-        ty += (int)((1.0f - app->tooltip_alpha) * 6.0f);
+        int ty = GRID_Y0 + row * (TILE_H + TILE_GAP_Y) + TILE_H + 6;
+        float ts = 0.90f + 0.10f * app->tooltip_alpha;
+        int tw = (int)lroundf(256.0f * ts);
+        int th = (int)lroundf(50.0f * ts);
+        int tcy = ty + 24;
         int idx = app->current_page * SLOTS_PER_PAGE + app->tooltip_slot;
         Uint8 a = (Uint8)(app->tooltip_alpha * 255.0f);
 
         if (ui->assets.tooltip_pill) {
             SDL_SetTextureAlphaMod(ui->assets.tooltip_pill, a);
-            draw_tex(ui->r, ui->assets.tooltip_pill, tx - 120, ty, 240, 48);
+            draw_tex_centered(ui->r, ui->assets.tooltip_pill, tx, tcy, tw, th);
             SDL_SetTextureAlphaMod(ui->assets.tooltip_pill, 255);
         } else {
             set_col(ui->r, 255, 255, 255, a);
-            SDL_Rect fb = {tx - 110, ty + 4, 220, 38};
+            SDL_Rect fb = {tx - tw / 2, tcy - th / 2, tw, th};
             SDL_RenderFillRect(ui->r, &fb);
         }
         draw_text_single_line_fit(ui, ui->font_xs, NULL, app->channels[idx].title,
-                                  tx, ty + 16, (SDL_Color){58, 70, 88, a}, 1, 208);
+                                  tx, tcy - 8, (SDL_Color){58, 70, 88, a}, 1, tw - 32);
     }
 
-    /* Page Arrows + optional Wii Remote + / - hover bubbles + click flash */
+    /* Page Arrows + optional Wii Remote + / - hover bubbles + click flash (exact my_IplTop_e.brlyt y=276) */
     int bob = (int)(3.0 * sin((double)ticks * 0.005));
     if (app->current_page > 0) {
-        int aw = (int)lroundf(38.0f * app->arrow_l_scale);
-        int ah = (int)lroundf(70.0f * app->arrow_l_scale);
+        int aw = (int)lroundf(42.0f * app->arrow_l_scale);
+        int ah = (int)lroundf(76.0f * app->arrow_l_scale);
         if (app->hover_id == 103 && ui->assets.btn_minus_bubble) {
-            draw_tex_centered(ui->r, ui->assets.btn_minus_bubble, BTN_PREV_CX + 12, BTN_PREV_CY, 74, 74);
+            draw_tex_centered(ui->r, ui->assets.btn_minus_bubble, BTN_PREV_CX + 12, BTN_PREV_CY, 76, 76);
         }
         if (ui->assets.arrow_left) {
             draw_tex_centered(ui->r, ui->assets.arrow_left, BTN_PREV_CX - bob, BTN_PREV_CY, aw, ah);
@@ -1045,10 +1081,10 @@ static void render_grid(UIContext *ui, const AppState *app, uint32_t ticks) {
         }
     }
     if (app->current_page < MAX_PAGES - 1) {
-        int aw = (int)lroundf(38.0f * app->arrow_r_scale);
-        int ah = (int)lroundf(70.0f * app->arrow_r_scale);
+        int aw = (int)lroundf(42.0f * app->arrow_r_scale);
+        int ah = (int)lroundf(76.0f * app->arrow_r_scale);
         if (app->hover_id == 104 && ui->assets.btn_plus_bubble) {
-            draw_tex_centered(ui->r, ui->assets.btn_plus_bubble, BTN_NEXT_CX - 12, BTN_NEXT_CY, 74, 74);
+            draw_tex_centered(ui->r, ui->assets.btn_plus_bubble, BTN_NEXT_CX - 12, BTN_NEXT_CY, 76, 76);
         }
         if (ui->assets.arrow_right) {
             draw_tex_centered(ui->r, ui->assets.arrow_right, BTN_NEXT_CX + bob, BTN_NEXT_CY, aw, ah);
@@ -1075,10 +1111,11 @@ static void render_grid(UIContext *ui, const AppState *app, uint32_t ticks) {
     /* Authentic Wii 7-segment LCD Clock + Date */
     draw_wii_lcd_clock(ui, app, ticks);
 
-    /* Left circular Wii button */
-    int wii_sz = (int)lroundf(118.0f * app->btn_wii_scale);
+    /* Left circular Wii button (exact my_IplTop_e.brlyt 124x126 @ (115, 606)) */
+    int wii_w = (int)lroundf(124.0f * app->btn_wii_scale);
+    int wii_h = (int)lroundf(126.0f * app->btn_wii_scale);
     if (ui->assets.btn_wii) {
-        draw_tex_centered(ui->r, ui->assets.btn_wii, BTN_WII_CX, BTN_WII_CY, wii_sz, wii_sz);
+        draw_tex_centered(ui->r, ui->assets.btn_wii, BTN_WII_CX, BTN_WII_CY, wii_w, wii_h);
     } else {
         set_col(ui->r, 248, 250, 252, 255);
         SDL_Rect wii_fb = {BTN_WII_CX - 54, BTN_WII_CY - 54, 108, 108};
@@ -1087,12 +1124,14 @@ static void render_grid(UIContext *ui, const AppState *app, uint32_t ticks) {
                               (SDL_Color){98, 112, 132, 255});
     }
 
-    /* SD Card button beside Wii button */
+    /* SD Card button beside Wii button (exact mn_Sdcard_Btn.brlyt 68x84) */
     bool h_sd = point_in_rect(px, py, BTN_SD_X, BTN_SD_Y, BTN_SD_W, BTN_SD_H);
     SDL_Texture *sd_tex = (h_sd && ui->assets.btn_sd_card_hover)
         ? ui->assets.btn_sd_card_hover : ui->assets.btn_sd_card;
+    int sdw = (int)lroundf((float)BTN_SD_W * app->btn_sd_scale);
+    int sdh = (int)lroundf((float)BTN_SD_H * app->btn_sd_scale);
     if (sd_tex) {
-        draw_tex(ui->r, sd_tex, BTN_SD_X, BTN_SD_Y, BTN_SD_W, BTN_SD_H);
+        draw_tex_centered(ui->r, sd_tex, BTN_SD_X + BTN_SD_W / 2, BTN_SD_Y + BTN_SD_H / 2, sdw, sdh);
     } else {
         set_col(ui->r, h_sd ? 245 : 226, h_sd ? 250 : 232, 240, 255);
         SDL_Rect sd_fb = {BTN_SD_X, BTN_SD_Y, BTN_SD_W, BTN_SD_H};
@@ -1101,10 +1140,11 @@ static void render_grid(UIContext *ui, const AppState *app, uint32_t ticks) {
                               BTN_SD_Y + BTN_SD_H / 2, (SDL_Color){80, 94, 114, 255});
     }
 
-    /* Right circular Message Board button */
-    int mail_sz = (int)lroundf(118.0f * app->btn_mail_scale);
+    /* Right circular Message Board button (exact my_IplTop_e.brlyt 124x126 @ (1165, 606)) */
+    int mail_w = (int)lroundf(124.0f * app->btn_mail_scale);
+    int mail_h = (int)lroundf(126.0f * app->btn_mail_scale);
     if (ui->assets.btn_mail) {
-        draw_tex_centered(ui->r, ui->assets.btn_mail, BTN_MAIL_CX, BTN_MAIL_CY, mail_sz, mail_sz);
+        draw_tex_centered(ui->r, ui->assets.btn_mail, BTN_MAIL_CX, BTN_MAIL_CY, mail_w, mail_h);
     } else {
         set_col(ui->r, 248, 250, 252, 255);
         SDL_Rect mail_fb = {BTN_MAIL_CX - 54, BTN_MAIL_CY - 54, 108, 108};
@@ -1113,7 +1153,7 @@ static void render_grid(UIContext *ui, const AppState *app, uint32_t ticks) {
     if (app->message_count > 0) {
         char mcnt[16];
         snprintf(mcnt, sizeof(mcnt), "%d", app->message_count);
-        draw_text_centered_xy(ui, ui->font_md, mcnt, BTN_MAIL_CX, BTN_MAIL_CY + 28,
+        draw_text_centered_xy(ui, ui->font_md, mcnt, BTN_MAIL_CX, 635,
                               (SDL_Color){118, 124, 134, 255});
     }
 }
@@ -1124,7 +1164,11 @@ static void render_channel_preview(UIContext *ui, const AppState *app, uint32_t 
 
     if (e < 0.999f) {
         render_grid(ui, app, ticks);
-        Uint8 dim_a = (Uint8)(e * 255.0f);
+        /* Exact my_TVMask_a_Apear.brlan: fade dim 0 -> 200/255 over first 10/16 of zoom, then opaque */
+        float mask_t = fminf(1.0f, e / 0.625f);
+        Uint8 dim_a = (e > 0.625f)
+            ? (Uint8)(200.0f + ((e - 0.625f) / 0.375f) * 55.0f)
+            : (Uint8)(mask_t * 200.0f);
         set_col(ui->r, 0, 0, 0, dim_a);
         SDL_Rect full = {0, 0, LOGICAL_W, LOGICAL_H};
         SDL_RenderFillRect(ui->r, &full);
@@ -1167,12 +1211,12 @@ static void render_channel_preview(UIContext *ui, const AppState *app, uint32_t 
         if (ui->assets.arrow_left) {
             SDL_SetTextureAlphaMod(ui->assets.arrow_left, aa);
             draw_tex_centered(ui->r, ui->assets.arrow_left, PREVIEW_PREV_CX - bob, PREVIEW_PREV_CY,
-                              hl ? 44 : 38, hl ? 80 : 70);
+                              hl ? 46 : 42, hl ? 84 : 76);
             SDL_SetTextureAlphaMod(ui->assets.arrow_left, 255);
             if (app->click_flash_timer > 0.0f && app->click_flash_id == 202) {
                 Uint8 fa = (Uint8)fminf(200.0f, app->click_flash_timer * 1400.0f);
                 draw_tex_add_centered(ui->r, ui->assets.arrow_left, PREVIEW_PREV_CX - bob, PREVIEW_PREV_CY,
-                                      (hl ? 44 : 38) + 10, (hl ? 80 : 70) + 14, fa);
+                                      (hl ? 46 : 42) + 10, (hl ? 84 : 76) + 14, fa);
             }
         }
         if (hr && ui->assets.btn_plus_bubble) {
@@ -1183,40 +1227,44 @@ static void render_channel_preview(UIContext *ui, const AppState *app, uint32_t 
         if (ui->assets.arrow_right) {
             SDL_SetTextureAlphaMod(ui->assets.arrow_right, aa);
             draw_tex_centered(ui->r, ui->assets.arrow_right, PREVIEW_NEXT_CX + bob, PREVIEW_NEXT_CY,
-                              hr ? 44 : 38, hr ? 80 : 70);
+                              hr ? 46 : 42, hr ? 84 : 76);
             SDL_SetTextureAlphaMod(ui->assets.arrow_right, 255);
             if (app->click_flash_timer > 0.0f && app->click_flash_id == 203) {
                 Uint8 fa = (Uint8)fminf(200.0f, app->click_flash_timer * 1400.0f);
                 draw_tex_add_centered(ui->r, ui->assets.arrow_right, PREVIEW_NEXT_CX + bob, PREVIEW_NEXT_CY,
-                                      (hr ? 44 : 38) + 10, (hr ? 80 : 70) + 14, fa);
+                                      (hr ? 46 : 42) + 10, (hr ? 84 : 76) + 14, fa);
             }
         }
     }
 
     int tray_dy = (int)lroundf((1.0f - e) * 190.0f);
-    int back_w = (int)lroundf(340.0f * app->preview_back_scale);
-    int back_h = (int)lroundf(98.0f * app->preview_back_scale);
-    int start_w = (int)lroundf(340.0f * app->preview_start_scale);
-    int start_h = (int)lroundf(98.0f * app->preview_start_scale);
+    int back_cx = PREVIEW_BACK_X + PREVIEW_BACK_W / 2;
+    int back_cy = PREVIEW_BACK_Y + PREVIEW_BACK_H / 2 + tray_dy;
+    int start_cx = PREVIEW_START_X + PREVIEW_START_W / 2;
+    int start_cy = PREVIEW_START_Y + PREVIEW_START_H / 2 + tray_dy;
+    int back_w = (int)lroundf((float)PREVIEW_BACK_W * app->preview_back_scale);
+    int back_h = (int)lroundf((float)PREVIEW_BACK_H * app->preview_back_scale);
+    int start_w = (int)lroundf((float)PREVIEW_START_W * app->preview_start_scale);
+    int start_h = (int)lroundf((float)PREVIEW_START_H * app->preview_start_scale);
 
     if (ui->assets.btn_wii_menu) {
-        draw_tex_centered(ui->r, ui->assets.btn_wii_menu, 420, 632 + tray_dy, back_w, back_h);
+        draw_tex_centered(ui->r, ui->assets.btn_wii_menu, back_cx, back_cy, back_w, back_h);
         if (app->hover_id == 200) {
-            draw_tex_add_centered(ui->r, ui->assets.btn_wii_menu, 420, 632 + tray_dy, back_w + 4, back_h + 2, 42);
+            draw_tex_add_centered(ui->r, ui->assets.btn_wii_menu, back_cx, back_cy, back_w + 4, back_h + 2, 42);
         }
     } else {
-        draw_back_pill(ui, 420 - back_w / 2, 632 + tray_dy - back_h / 2, back_w, back_h,
+        draw_back_pill(ui, back_cx - back_w / 2, back_cy - back_h / 2, back_w, back_h,
                        "Wii Menu", app->hover_id == 200);
     }
 
     SDL_Texture *start_tex = ui->assets.btn_start;
     if (start_tex) {
-        draw_tex_centered(ui->r, start_tex, 860, 632 + tray_dy, start_w, start_h);
+        draw_tex_centered(ui->r, start_tex, start_cx, start_cy, start_w, start_h);
         if (app->hover_id == 201) {
-            draw_tex_add_centered(ui->r, start_tex, 860, 632 + tray_dy, start_w + 4, start_h + 2, 42);
+            draw_tex_add_centered(ui->r, start_tex, start_cx, start_cy, start_w + 4, start_h + 2, 42);
         }
     } else {
-        draw_back_pill(ui, 860 - start_w / 2, 632 + tray_dy - start_h / 2, start_w, start_h,
+        draw_back_pill(ui, start_cx - start_w / 2, start_cy - start_h / 2, start_w, start_h,
                        "Start", app->hover_id == 201);
     }
 }
@@ -1249,14 +1297,14 @@ static void render_dark_tab_chrome_ex(UIContext *ui, const AppState *app, const 
     SDL_Rect top_line = {0, 98, LOGICAL_W, 3};
     SDL_RenderFillRect(ui->r, &top_line);
 
-    draw_wii_dark_scanlines(ui, 101, 467);
+    draw_wii_dark_scanlines(ui, 101, 465);
 
     set_col(ui->r, 255, 255, 255, 255);
-    SDL_Rect bot_line = {0, 568, LOGICAL_W, 3};
+    SDL_Rect bot_line = {0, 566, LOGICAL_W, 3};
     SDL_RenderFillRect(ui->r, &bot_line);
 
     set_col(ui->r, 0, 0, 0, 255);
-    SDL_Rect bot_bar = {0, 571, LOGICAL_W, 149};
+    SDL_Rect bot_bar = {0, 569, LOGICAL_W, 151};
     SDL_RenderFillRect(ui->r, &bot_bar);
 
     int px = (int)app->pointer_x;
@@ -1359,8 +1407,8 @@ static void render_library(UIContext *ui, const AppState *app) {
     int px = (int)app->pointer_x;
     int py = (int)app->pointer_y;
 
-    bool h_rescan = point_in_rect(px, py, 944, OPT_BACK_Y, 240, OPT_BACK_H);
-    draw_back_pill(ui, 944, OPT_BACK_Y, 240, OPT_BACK_H, "Rescan USB", h_rescan);
+    bool h_rescan = point_in_rect(px, py, 896, OPT_BACK_Y, 265, OPT_BACK_H);
+    draw_back_pill(ui, 896, OPT_BACK_Y, 265, OPT_BACK_H, "Rescan USB", h_rescan);
 
     if (app->game_count == 0) {
         if (ui->assets.wii_dialog_box) {
@@ -1412,8 +1460,8 @@ static void render_profiles(UIContext *ui, const AppState *app) {
     int px = (int)app->pointer_x;
     int py = (int)app->pointer_y;
 
-    bool h_add = point_in_rect(px, py, 952, OPT_BACK_Y, 256, OPT_BACK_H);
-    draw_pill_button(ui, 952, OPT_BACK_Y, 256, OPT_BACK_H, "+ New Mii", h_add, true);
+    bool h_add = point_in_rect(px, py, 896, OPT_BACK_Y, 265, OPT_BACK_H);
+    draw_pill_button(ui, 896, OPT_BACK_Y, 265, OPT_BACK_H, "+ New Mii", h_add, true);
 
     for (int i = 0; i < app->profile_count && i < 8; i++) {
         int col = i % 4;
@@ -1649,14 +1697,14 @@ static void render_setup_chrome(UIContext *ui, const char *tab_title) {
     SDL_Rect top_line = {0, 98, LOGICAL_W, 3};
     SDL_RenderFillRect(ui->r, &top_line);
 
-    draw_wii_dark_scanlines(ui, 101, 467);
+    draw_wii_dark_scanlines(ui, 101, 465);
 
     set_col(ui->r, 255, 255, 255, 255);
-    SDL_Rect bot_line = {0, 568, LOGICAL_W, 3};
+    SDL_Rect bot_line = {0, 566, LOGICAL_W, 3};
     SDL_RenderFillRect(ui->r, &bot_line);
 
     set_col(ui->r, 0, 0, 0, 255);
-    SDL_Rect bot_bar = {0, 571, LOGICAL_W, 149};
+    SDL_Rect bot_bar = {0, 569, LOGICAL_W, 151};
     SDL_RenderFillRect(ui->r, &bot_bar);
 }
 
@@ -1834,7 +1882,7 @@ static void render_setup(UIContext *ui, const AppState *app) {
                 draw_orange_selection_brackets(ui->r, bx, by, bw, bh);
             }
         }
-        draw_back_pill(ui, 910, 604, 246, 78, "Confirm", point_in_rect(px, py, 910, 604, 246, 78));
+        draw_back_pill(ui, 826, 587, 335, 101, "Confirm", point_in_rect(px, py, 826, 587, 335, 101));
     } else if (app->setup_step == 3) {
         const char *opts[2] = {"Above TV", "Below TV"};
         for (int i = 0; i < 2; i++) {
@@ -1844,8 +1892,8 @@ static void render_setup(UIContext *ui, const AppState *app) {
             bool sel = (i == 0 && app->sensor_bar_above) || (i == 1 && !app->sensor_bar_above);
             if (sel) draw_orange_selection_brackets(ui->r, bx, by, bw, bh);
         }
-        draw_back_pill(ui, 124, 604, 280, 78, "Back", point_in_rect(px, py, 124, 604, 280, 78));
-        draw_back_pill(ui, 910, 604, 246, 78, "Confirm", point_in_rect(px, py, 910, 604, 246, 78));
+        draw_back_pill(ui, 119, 587, 335, 101, "Back", point_in_rect(px, py, 119, 587, 335, 101));
+        draw_back_pill(ui, 826, 587, 335, 101, "Confirm", point_in_rect(px, py, 826, 587, 335, 101));
     } else if (app->setup_step == 4) {
         static const int cx[3] = {420, 620, 840};
         char vals[3][16];
@@ -1868,8 +1916,8 @@ static void render_setup(UIContext *ui, const AppState *app) {
                               "/", 520, 318, (SDL_Color){196, 204, 218, 255});
         draw_text_centered_xy(ui, ui->font_home_hdr ? ui->font_home_hdr : ui->font_xl,
                               "/", 720, 318, (SDL_Color){196, 204, 218, 255});
-        draw_back_pill(ui, 124, 604, 280, 78, "Back", point_in_rect(px, py, 124, 604, 280, 78));
-        draw_back_pill(ui, 910, 604, 246, 78, "Confirm", point_in_rect(px, py, 910, 604, 246, 78));
+        draw_back_pill(ui, 119, 587, 335, 101, "Back", point_in_rect(px, py, 119, 587, 335, 101));
+        draw_back_pill(ui, 826, 587, 335, 101, "Confirm", point_in_rect(px, py, 826, 587, 335, 101));
     } else if (app->setup_step == 5) {
         static const int cx[2] = {520, 760};
         char vals[2][16];
@@ -1889,8 +1937,8 @@ static void render_setup(UIContext *ui, const AppState *app) {
         }
         draw_text_centered_xy(ui, ui->font_home_hdr ? ui->font_home_hdr : ui->font_xl,
                               ":", 640, 316, (SDL_Color){196, 204, 218, 255});
-        draw_back_pill(ui, 124, 604, 280, 78, "Back", point_in_rect(px, py, 124, 604, 280, 78));
-        draw_back_pill(ui, 910, 604, 246, 78, "Confirm", point_in_rect(px, py, 910, 604, 246, 78));
+        draw_back_pill(ui, 119, 587, 335, 101, "Back", point_in_rect(px, py, 119, 587, 335, 101));
+        draw_back_pill(ui, 826, 587, 335, 101, "Confirm", point_in_rect(px, py, 826, 587, 335, 101));
     } else if (app->setup_step == 6) {
         int bx[2] = {216, 680};
         const char *lbl[2] = {"Standard (4:3)", "Widescreen (16:9)"};
@@ -1900,8 +1948,8 @@ static void render_setup(UIContext *ui, const AppState *app) {
             bool sel = (i == 0 && !app->widescreen_16_9) || (i == 1 && app->widescreen_16_9);
             if (sel) draw_orange_selection_brackets(ui->r, bx[i], 204, 384, 232);
         }
-        draw_back_pill(ui, 124, 604, 280, 78, "Back", point_in_rect(px, py, 124, 604, 280, 78));
-        draw_back_pill(ui, 910, 604, 246, 78, "Confirm", point_in_rect(px, py, 910, 604, 246, 78));
+        draw_back_pill(ui, 119, 587, 335, 101, "Back", point_in_rect(px, py, 119, 587, 335, 101));
+        draw_back_pill(ui, 826, 587, 335, 101, "Confirm", point_in_rect(px, py, 826, 587, 335, 101));
 
         if (app->setup_widescreen_modal) {
             set_col(ui->r, 0, 0, 0, 185);
@@ -1915,15 +1963,15 @@ static void render_setup(UIContext *ui, const AppState *app) {
                       "widescreen format when choosing the\n"
                       "Widescreen (16:9) setting on your Wii.",
                       640, 232, (SDL_Color){56, 66, 80, 255}, 1, 760);
-            draw_back_pill(ui, 500, 456, 280, 78, "OK", point_in_rect(px, py, 500, 456, 280, 78));
+            draw_back_pill(ui, 472, 446, 335, 101, "OK", point_in_rect(px, py, 472, 446, 335, 101));
         }
     } else if (app->setup_step == 7) {
         draw_text_centered_xy(ui, ui->font_md, "Select box below to edit Wii Console Nickname:",
                               640, 224, (SDL_Color){220, 226, 236, 255});
         bool h_box = point_in_rect(px, py, 340, 288, 600, 84);
         draw_settings_pill(ui, 340, 288, 600, 84, app->console_name[0] ? app->console_name : "Wii", h_box);
-        draw_back_pill(ui, 124, 604, 280, 78, "Back", point_in_rect(px, py, 124, 604, 280, 78));
-        draw_back_pill(ui, 910, 604, 246, 78, "Confirm", point_in_rect(px, py, 910, 604, 246, 78));
+        draw_back_pill(ui, 119, 587, 335, 101, "Back", point_in_rect(px, py, 119, 587, 335, 101));
+        draw_back_pill(ui, 826, 587, 335, 101, "Confirm", point_in_rect(px, py, 826, 587, 335, 101));
     } else if (app->setup_step == 8) {
         draw_text_centered_xy(ui, ui->font_md, "Select your country of residence.", 640, 124,
                               (SDL_Color){226, 232, 242, 255});
@@ -1945,20 +1993,20 @@ static void render_setup(UIContext *ui, const AppState *app) {
             bool hd = point_in_rect(px, py, 980, 440, 92, 44);
             draw_tex_centered(ui->r, ui->assets.setup_arrow_down, 1026, 462, hd ? 98 : 92, hd ? 48 : 44);
         }
-        draw_back_pill(ui, 124, 604, 280, 78, "Back", point_in_rect(px, py, 124, 604, 280, 78));
-        draw_back_pill(ui, 910, 604, 246, 78, "OK", point_in_rect(px, py, 910, 604, 246, 78));
+        draw_back_pill(ui, 119, 587, 335, 101, "Back", point_in_rect(px, py, 119, 587, 335, 101));
+        draw_back_pill(ui, 826, 587, 335, 101, "OK", point_in_rect(px, py, 826, 587, 335, 101));
     } else if (app->setup_step == 9) {
         draw_text_centered_xy(ui, ui->font_xl, "Use Parental Controls?", 640, 326,
                               (SDL_Color){244, 248, 255, 255});
-        draw_back_pill(ui, 180, 604, 280, 78, "Yes", point_in_rect(px, py, 180, 604, 280, 78));
-        draw_back_pill(ui, 820, 604, 280, 78, "No", point_in_rect(px, py, 820, 604, 280, 78));
+        draw_back_pill(ui, 268, 587, 335, 101, "Yes", point_in_rect(px, py, 268, 587, 335, 101));
+        draw_back_pill(ui, 679, 587, 335, 101, "No", point_in_rect(px, py, 679, 587, 335, 101));
     } else {
         draw_text(ui, ui->font_lg,
                   "Your Wii console has a screen burn-in\n"
                   "reduction feature. To use it,\n"
                   "activate it in Wii Settings.",
                   640, 260, (SDL_Color){236, 242, 250, 255}, 1, 900);
-        draw_back_pill(ui, 500, 604, 280, 78, "OK", point_in_rect(px, py, 500, 604, 280, 78));
+        draw_back_pill(ui, 472, 587, 335, 101, "OK", point_in_rect(px, py, 472, 587, 335, 101));
     }
 }
 
@@ -2026,10 +2074,10 @@ static void render_settings(UIContext *ui, const AppState *app) {
             }
         }
 
-        /* Compact [1] [2] page indicators flush beneath the white divider at y=571 */
+        /* Compact [1] [2] page indicators flush beneath the white divider at y=569 */
         for (int p = 0; p < 2; p++) {
             int pbx = (p == 0) ? 876 : 914;
-            int pby = 571;
+            int pby = 569;
             bool act = (app->settings_page == p);
             set_col(ui->r, act ? 242 : 96, act ? 245 : 100, act ? 250 : 108, 255);
             SDL_Rect box = {pbx, pby, 32, 28};
@@ -2405,7 +2453,7 @@ static void render_error_display(UIContext *ui, const AppState *app);
 
 static void render_screen_content(UIContext *ui, const AppState *app, ScreenId scr, uint32_t ticks) {
     switch (scr) {
-        case SCREEN_HEALTH:          render_health(ui, ticks); break;
+        case SCREEN_HEALTH:          render_health(ui, app, ticks); break;
         case SCREEN_GRID:            render_grid(ui, app, ticks); break;
         case SCREEN_CHANNEL_PREVIEW: render_channel_preview(ui, app, ticks); break;
         case SCREEN_WII_OPTIONS:     render_wii_options(ui, app); break;
@@ -2444,7 +2492,7 @@ static void render_home_menu(UIContext *ui, const AppState *app, uint32_t ticks)
     int px = (int)app->pointer_x;
     int py = (int)app->pointer_y;
 
-    /* Top black band + white HOME Menu title + [House] Close pill */
+    /* Top black band + blue hover tint (th_HomeBtn_d_hmMenu_bar_in) + white HOME Menu title + [House] Close pill */
     int top_y = (int)lroundf((e - 1.0f) * 112.0f);
     if (ui->assets.home_header) {
         SDL_SetTextureAlphaMod(ui->assets.home_header, overlay_a);
@@ -2458,15 +2506,22 @@ static void render_home_menu(UIContext *ui, const AppState *app, uint32_t ticks)
         SDL_Rect top_line = {0, top_y + 108, LOGICAL_W, 2};
         SDL_RenderFillRect(ui->r, &top_line);
     }
+    if (app->home_bar_top_hover > 0.01f) {
+        Uint8 ba = (Uint8)(app->home_bar_top_hover * 110.0f * e);
+        set_col(ui->r, 0, 42, 118, ba);
+        SDL_Rect top_tint = {0, top_y, LOGICAL_W, 106};
+        SDL_RenderFillRect(ui->r, &top_tint);
+    }
 
     draw_text(ui, ui->font_home_hdr ? ui->font_home_hdr : ui->font_xl,
-              "HOME Menu", 46, top_y + 38, (SDL_Color){255, 255, 255, overlay_a}, 0, 0);
+              "HOME Menu", 46, top_y + 30, (SDL_Color){255, 255, 255, overlay_a}, 0, 0);
 
-    bool h_close = point_in_rect(px, py, HOME_CLOSE_X, HOME_CLOSE_Y, HOME_CLOSE_W, HOME_CLOSE_H);
+    bool h_close = (app->hover_id == 400) || point_in_rect(px, py, HOME_CLOSE_X, HOME_CLOSE_Y, HOME_CLOSE_W, HOME_CLOSE_H);
     SDL_Texture *close_tex = (h_close && ui->assets.home_btn_close_hover)
         ? ui->assets.home_btn_close_hover : ui->assets.home_btn_close;
-    int cw = h_close ? HOME_CLOSE_W + 8 : HOME_CLOSE_W;
-    int ch = h_close ? HOME_CLOSE_H + 4 : HOME_CLOSE_H;
+    float cs = app->home_btn_scale[0];
+    int cw = (int)lroundf((float)HOME_CLOSE_W * cs);
+    int ch = (int)lroundf((float)HOME_CLOSE_H * cs);
     int ccx = HOME_CLOSE_X + HOME_CLOSE_W / 2;
     int ccy = top_y + HOME_CLOSE_Y + HOME_CLOSE_H / 2;
     if (close_tex) {
@@ -2479,16 +2534,17 @@ static void render_home_menu(UIContext *ui, const AppState *app, uint32_t ticks)
     draw_text_centered_xy(ui, ui->font_pill ? ui->font_pill : ui->font_md, "Close", ccx + 22, ccy - 1,
                           (SDL_Color){60, 68, 82, overlay_a});
 
-    /* Center 3 authentic puffy glossy white/ice-blue Wii HOME capsules */
+    /* Center 3 authentic puffy glossy white/ice-blue Wii HOME capsules (5f 1.00->1.07x hover) */
     struct { int x, y; const char *label; } caps[3] = {
         {HOME_MENU_X,  HOME_MENU_Y,  "Wii Menu"},
         {HOME_RESET_X, HOME_RESET_Y, "Reset"},
         {HOME_GUIDE_X, HOME_GUIDE_Y, "Operations Guide"},
     };
     for (int i = 0; i < 3; i++) {
-        bool h = point_in_rect(px, py, caps[i].x, caps[i].y, HOME_BTN_W, HOME_BTN_H);
-        int bw = h ? HOME_BTN_W + 14 : HOME_BTN_W;
-        int bh = h ? HOME_BTN_H + 6 : HOME_BTN_H;
+        bool h = (app->hover_id == 401 + i) || point_in_rect(px, py, caps[i].x, caps[i].y, HOME_BTN_W, HOME_BTN_H);
+        float bs = app->home_btn_scale[1 + i];
+        int bw = (int)lroundf((float)HOME_BTN_W * bs);
+        int bh = (int)lroundf((float)HOME_BTN_H * bs);
         int cx = caps[i].x + HOME_BTN_W / 2;
         int cy = caps[i].y + HOME_BTN_H / 2;
         SDL_Texture *btex = (h && ui->assets.home_btn_big_hover)
@@ -2505,7 +2561,7 @@ static void render_home_menu(UIContext *ui, const AppState *app, uint32_t ticks)
                               cx, cy - 2, (SDL_Color){45, 60, 86, overlay_a});
     }
 
-    /* Bottom black band + Wiimote sticking up + P1|P2|P3|P4 pill + Wii Remote Settings */
+    /* Bottom black band + th_HomeBtn_d_optn_bar_in cyan glow + Wiimote lift + P1|P2|P3|P4 pill */
     int bot_off = (int)lroundf((1.0f - e) * 168.0f);
     int bot_y = 574 + bot_off;
     if (ui->assets.home_footer) {
@@ -2519,6 +2575,12 @@ static void render_home_menu(UIContext *ui, const AppState *app, uint32_t ticks)
         set_col(ui->r, 178, 186, 198, overlay_a);
         SDL_Rect bot_line = {0, bot_y, LOGICAL_W, 2};
         SDL_RenderFillRect(ui->r, &bot_line);
+    }
+    if (app->home_bar_bot_hover > 0.01f) {
+        Uint8 ga = (Uint8)(app->home_bar_bot_hover * 88.0f * e);
+        set_col(ui->r, 52, 190, 237, ga);
+        SDL_Rect bot_glow = {0, bot_y + 2, LOGICAL_W, 720 - 576};
+        SDL_RenderFillRect(ui->r, &bot_glow);
     }
 
     /* Rounded P1 | P2 | P3 | P4 battery strip sitting on divider line */
@@ -2585,14 +2647,15 @@ static void render_home_menu(UIContext *ui, const AppState *app, uint32_t ticks)
         }
     }
 
-    /* Real HD Wii Remote silhouette sticking up on bottom-left */
+    /* Real HD Wii Remote silhouette sticking up on bottom-left (lifts +28px on bottom bar hover) */
     if (ui->assets.home_wiimote) {
+        int wm_lift = (int)lroundf(app->home_bar_bot_hover * 28.0f);
         SDL_SetTextureAlphaMod(ui->assets.home_wiimote, overlay_a);
-        draw_tex(ui->r, ui->assets.home_wiimote, 216, bot_y - 24, 114, 172);
+        draw_tex(ui->r, ui->assets.home_wiimote, 216, bot_y - 24 - wm_lift, 114, 172);
         SDL_SetTextureAlphaMod(ui->assets.home_wiimote, 255);
     }
 
-    bool h_wm = point_in_rect(px, py, HOME_WM_SET_X, HOME_WM_SET_Y, HOME_WM_SET_W, HOME_WM_SET_H);
+    bool h_wm = (app->hover_id == 404) || point_in_rect(px, py, HOME_WM_SET_X, HOME_WM_SET_Y, HOME_WM_SET_W, HOME_WM_SET_H);
     draw_text_centered_xy(ui, ui->font_home_btn ? ui->font_home_btn : ui->font_lg,
                           "Wii Remote Settings", 680, bot_y + 72,
                           h_wm ? (SDL_Color){92, 208, 255, overlay_a}
@@ -2649,8 +2712,8 @@ void ui_render(UIContext *ui, const AppState *app, uint32_t ticks) {
         } else {
             draw_tex_or_rect(ui->r, ui->assets.pill_white, tx, ty, 390, 56, 246, 250, 255, ta);
         }
-        draw_text_single_line_fit(ui, ui->font_sm, ui->font_xs, app->toast_msg, tx + 210, ty + 22,
-                                  (SDL_Color){46, 60, 82, ta}, 1, 320);
+        draw_text_single_line_fit(ui, ui->font_sm, ui->font_xs, app->toast_msg, tx + 195, ty + 19,
+                                  (SDL_Color){46, 60, 82, ta}, 1, 340);
     }
 
     draw_pointer(ui, app);
@@ -2818,6 +2881,8 @@ void ui_handle_click(AppState *app, int x, int y) {
             app->click_flash_id = 103;
             app->prev_page = app->current_page;
             app->current_page--;
+            app->page_slide_t = 0.0f;
+            app->page_slide_dir = -1;
             app->page_slide_x = -(float)LOGICAL_W;
             return;
         }
@@ -2827,6 +2892,8 @@ void ui_handle_click(AppState *app, int x, int y) {
             app->click_flash_id = 104;
             app->prev_page = app->current_page;
             app->current_page++;
+            app->page_slide_t = 0.0f;
+            app->page_slide_dir = 1;
             app->page_slide_x = (float)LOGICAL_W;
             return;
         }
@@ -2961,6 +3028,7 @@ void ui_handle_click(AppState *app, int x, int y) {
                 cafe_ipc_switch_fg(2);
                 app->home_closing = false;
                 app->home_anim = 0.0f;
+                app->health_start_tick = SDL_GetTicks();
                 app->screen = SCREEN_HEALTH;
             }
             return;
@@ -3074,7 +3142,7 @@ void ui_handle_click(AppState *app, int x, int y) {
             return;
         }
         if (app->setup_step == 6 && app->setup_widescreen_modal) {
-            if (point_in_rect(x, y, 500, 456, 280, 78)) {
+            if (point_in_rect(x, y, 472, 446, 335, 101)) {
                 audio_play_sfx(SFX_SELECT);
                 app->setup_widescreen_modal = false;
                 app->setup_step = 7;
@@ -3089,7 +3157,7 @@ void ui_handle_click(AppState *app, int x, int y) {
                     return;
                 }
             }
-            if (point_in_rect(x, y, 910, 604, 246, 78)) {
+            if (point_in_rect(x, y, 826, 587, 335, 101)) {
                 audio_play_sfx(SFX_SELECT);
                 app->setup_step = 3;
             }
@@ -3178,13 +3246,13 @@ void ui_handle_click(AppState *app, int x, int y) {
                 return;
             }
         } else if (app->setup_step == 9) {
-            if (point_in_rect(x, y, 180, 604, 280, 78)) {
+            if (point_in_rect(x, y, 268, 587, 335, 101)) {
                 audio_play_sfx(SFX_SELECT);
                 app->parental_enabled = true;
                 app->setup_step = 10;
                 return;
             }
-            if (point_in_rect(x, y, 820, 604, 280, 78)) {
+            if (point_in_rect(x, y, 679, 587, 335, 101)) {
                 audio_play_sfx(SFX_SELECT);
                 app->parental_enabled = false;
                 app->setup_step = 10;
@@ -3192,23 +3260,24 @@ void ui_handle_click(AppState *app, int x, int y) {
             }
             return;
         } else if (app->setup_step == 10) {
-            if (point_in_rect(x, y, 500, 604, 280, 78)) {
+            if (point_in_rect(x, y, 472, 587, 335, 101)) {
                 audio_play_sfx(SFX_BOOT);
                 app->setup_done = true;
                 state_save_config(app);
                 state_add_message(app, "Welcome to your new Wii console! Initial Setup completed.");
                 app->transition_alpha = 1.0f;
+                app->health_start_tick = SDL_GetTicks();
                 app->screen = SCREEN_HEALTH;
             }
             return;
         }
 
-        if (point_in_rect(x, y, 124, 604, 280, 78)) {
+        if (point_in_rect(x, y, 119, 587, 335, 101)) {
             audio_play_sfx(SFX_BACK);
             if (app->setup_step > 2) app->setup_step--;
             return;
         }
-        if (point_in_rect(x, y, 910, 604, 246, 78)) {
+        if (point_in_rect(x, y, 826, 587, 335, 101)) {
             audio_play_sfx(SFX_SELECT);
             if (app->setup_step == 6 && app->widescreen_16_9 && !app->setup_widescreen_modal) {
                 app->setup_widescreen_modal = true;
@@ -3378,7 +3447,7 @@ void ui_handle_click(AppState *app, int x, int y) {
     }
 
     if (app->screen == SCREEN_LIBRARY) {
-        if (point_in_rect(x, y, 944, OPT_BACK_Y, 240, OPT_BACK_H)) {
+        if (point_in_rect(x, y, 896, OPT_BACK_Y, 265, OPT_BACK_H)) {
             audio_play_sfx(SFX_SELECT);
             sys_scan_games(app);
             state_set_toast(app, "Game library refreshed", 2400);
@@ -3393,7 +3462,7 @@ void ui_handle_click(AppState *app, int x, int y) {
             }
         }
     } else if (app->screen == SCREEN_MII_PROFILES) {
-        if (point_in_rect(x, y, 952, OPT_BACK_Y, 256, OPT_BACK_H) && app->profile_count < MAX_PROFILES) {
+        if (point_in_rect(x, y, 896, OPT_BACK_Y, 265, OPT_BACK_H) && app->profile_count < MAX_PROFILES) {
             audio_play_sfx(SFX_SELECT);
             int idx = app->profile_count++;
             snprintf(app->profiles[idx].name, sizeof(app->profiles[idx].name), "Player %d", idx + 1);
@@ -3467,19 +3536,23 @@ void ui_handle_click(AppState *app, int x, int y) {
                 }
             }
             if ((app->settings_page > 0 && point_in_circle(x, y, 240, 328, 44)) ||
-                point_in_rect(x, y, 876, 571, 32, 28)) {
+                point_in_rect(x, y, 876, 569, 32, 28)) {
                 if (app->settings_page != 0) {
                     audio_play_sfx(SFX_PAGE_FLIP);
                     app->prev_settings_page = app->settings_page;
                     app->settings_page = 0;
+                    app->settings_slide_t = 0.0f;
+                    app->settings_slide_dir = -1;
                     app->settings_slide_x = -(float)LOGICAL_W;
                 }
             } else if ((app->settings_page < 1 && point_in_circle(x, y, 1040, 328, 44)) ||
-                       point_in_rect(x, y, 914, 571, 32, 28)) {
+                       point_in_rect(x, y, 914, 569, 32, 28)) {
                 if (app->settings_page != 1) {
                     audio_play_sfx(SFX_PAGE_FLIP);
                     app->prev_settings_page = app->settings_page;
                     app->settings_page = 1;
+                    app->settings_slide_t = 0.0f;
+                    app->settings_slide_dir = 1;
                     app->settings_slide_x = (float)LOGICAL_W;
                 }
             }

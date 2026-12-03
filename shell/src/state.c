@@ -84,8 +84,14 @@ void state_init(AppState *app) {
     app->vote_choice[1] = -1;
     app->vote_choice[2] = -1;
     app->boot_clock_fade = 0.0f;
+    app->clock_change_t = 0.0f;
     app->pad_connected = false;
+    app->page_slide_x = 0.0f;
+    app->page_slide_t = 1.0f;
+    app->page_slide_dir = 0;
     app->settings_slide_x = 0.0f;
+    app->settings_slide_t = 1.0f;
+    app->settings_slide_dir = 0;
     app->prev_settings_page = 0;
     app->click_flash_timer = 0.0f;
     app->click_flash_id = -1;
@@ -99,6 +105,7 @@ void state_init(AppState *app) {
     }
     app->btn_wii_scale = 1.0f;
     app->btn_mail_scale = 1.0f;
+    app->btn_sd_scale = 1.0f;
     app->arrow_l_scale = 1.0f;
     app->arrow_r_scale = 1.0f;
     app->preview_back_scale = 1.0f;
@@ -108,6 +115,11 @@ void state_init(AppState *app) {
     app->dm_scale[0] = 1.0f;
     app->dm_scale[1] = 1.0f;
     app->dm_scale[2] = 1.0f;
+    for (int i = 0; i < 4; i++) {
+        app->home_btn_scale[i] = 1.0f;
+    }
+    app->home_bar_top_hover = 0.0f;
+    app->home_bar_bot_hover = 0.0f;
     app->pointer_visible = true;
     app->pointer_down = false;
     app->transition_alpha = 0.0f;
@@ -438,6 +450,17 @@ static float lerp_f(float a, float b, float t) {
     return a + (b - a) * t;
 }
 
+static float move_towards(float cur, float target, float max_delta) {
+    if (fabsf(target - cur) <= max_delta) return target;
+    return (cur < target) ? (cur + max_delta) : (cur - max_delta);
+}
+
+static float smoothstep01(float t) {
+    if (t <= 0.0f) return 0.0f;
+    if (t >= 1.0f) return 1.0f;
+    return t * t * (3.0f - 2.0f * t);
+}
+
 void state_step_animations(AppState *app, float dt) {
     float k = 1.0f - expf(-16.0f * dt);
     float kt = 1.0f - expf(-12.0f * dt);
@@ -453,40 +476,64 @@ void state_step_animations(AppState *app, float dt) {
         app->pointer_tilt = 0.0f;
     }
 
-    /* Channel tile & dock spring scales */
+    /* Channel tile FocusOn (3f = 0.050s -> 1.05x) / FocusOff (8f = 0.133s -> 1.00x) */
     int active_slot = -1;
     for (int i = 0; i < SLOTS_PER_PAGE; i++) {
         bool is_hov = (app->screen == SCREEN_GRID) &&
                       (app->hover_id == i || (app->using_keyboard_focus && app->selected_slot == i));
         if (is_hov) active_slot = i;
-        float target = is_hov ? 1.06f : 1.0f;
-        app->tile_scale[i] = lerp_f(app->tile_scale[i], target, k);
+        float target = is_hov ? 1.05f : 1.0f;
+        float dur = is_hov ? (3.0f / 60.0f) : (8.0f / 60.0f);
+        app->tile_scale[i] = move_towards(app->tile_scale[i], target, (0.05f / dur) * dt);
     }
 
+    /* Tooltip BalloonInOut: exact 6 frames (0.100s) */
     int idx = (active_slot >= 0) ? (app->current_page * SLOTS_PER_PAGE + active_slot) : -1;
     bool show_tooltip = (active_slot >= 0 && idx >= 0 && app->channels[idx].type != CHAN_EMPTY &&
                          app->screen == SCREEN_GRID && !app->zoom_opening && !app->zoom_closing);
     if (show_tooltip) {
         app->tooltip_slot = active_slot;
-        app->tooltip_alpha = lerp_f(app->tooltip_alpha, 1.0f, k);
+        app->tooltip_alpha = move_towards(app->tooltip_alpha, 1.0f, dt / (6.0f / 60.0f));
     } else {
-        app->tooltip_alpha = lerp_f(app->tooltip_alpha, 0.0f, k);
-        if (app->tooltip_alpha < 0.02f) {
+        app->tooltip_alpha = move_towards(app->tooltip_alpha, 0.0f, dt / (6.0f / 60.0f));
+        if (app->tooltip_alpha <= 0.001f) {
             app->tooltip_alpha = 0.0f;
             app->tooltip_slot = -1;
         }
     }
 
-    app->btn_wii_scale = lerp_f(app->btn_wii_scale, (app->hover_id == 100) ? 1.09f : 1.0f, k);
-    app->btn_mail_scale = lerp_f(app->btn_mail_scale, (app->hover_id == 101) ? 1.09f : 1.0f, k);
-    app->arrow_l_scale = lerp_f(app->arrow_l_scale, (app->hover_id == 103) ? 1.15f : 1.0f, k);
-    app->arrow_r_scale = lerp_f(app->arrow_r_scale, (app->hover_id == 104) ? 1.15f : 1.0f, k);
-    app->preview_back_scale = lerp_f(app->preview_back_scale, (app->hover_id == 200) ? 1.06f : 1.0f, k);
-    app->preview_start_scale = lerp_f(app->preview_start_scale, (app->hover_id == 201) ? 1.06f : 1.0f, k);
-    app->opt_data_scale = lerp_f(app->opt_data_scale, (app->hover_id == 300) ? 1.055f : 1.0f, k);
-    app->opt_set_scale = lerp_f(app->opt_set_scale, (app->hover_id == 301) ? 1.055f : 1.0f, k);
-    for (int i = 0; i < 3; i++) {
-        app->dm_scale[i] = lerp_f(app->dm_scale[i], (app->hover_id == 310 + i) ? 1.055f : 1.0f, k);
+    /* Dock Buttons & Arrows: 5f (0.083s) ON -> 1.10x, 8f (0.133s) OFF -> 1.00x */
+    {
+        bool h_wii = (app->screen == SCREEN_GRID && app->hover_id == 100);
+        bool h_mail = (app->screen == SCREEN_GRID && app->hover_id == 101);
+        bool h_sd = (app->screen == SCREEN_GRID && app->hover_id == 102);
+        bool h_al = (app->screen == SCREEN_GRID && app->hover_id == 103);
+        bool h_ar = (app->screen == SCREEN_GRID && app->hover_id == 104);
+        app->btn_wii_scale = move_towards(app->btn_wii_scale, h_wii ? 1.10f : 1.0f, (0.10f / (h_wii ? 0.083f : 0.133f)) * dt);
+        app->btn_mail_scale = move_towards(app->btn_mail_scale, h_mail ? 1.10f : 1.0f, (0.10f / (h_mail ? 0.083f : 0.133f)) * dt);
+        app->btn_sd_scale = move_towards(app->btn_sd_scale, h_sd ? 1.10f : 1.0f, (0.10f / (h_sd ? 0.083f : 0.133f)) * dt);
+        app->arrow_l_scale = move_towards(app->arrow_l_scale, h_al ? 1.10f : 1.0f, (0.10f / (h_al ? 0.083f : 0.133f)) * dt);
+        app->arrow_r_scale = move_towards(app->arrow_r_scale, h_ar ? 1.10f : 1.0f, (0.10f / (h_ar ? 0.083f : 0.133f)) * dt);
+    }
+
+    /* Channel Preview Buttons (my_ChTop_a_FocusBtn_on/off.brlan): 5f ON -> 1.10x, 8f OFF -> 1.00x */
+    {
+        bool hb = (app->screen == SCREEN_CHANNEL_PREVIEW && app->hover_id == 200);
+        bool hs = (app->screen == SCREEN_CHANNEL_PREVIEW && app->hover_id == 201);
+        app->preview_back_scale = move_towards(app->preview_back_scale, hb ? 1.10f : 1.0f, (0.10f / (hb ? 0.083f : 0.133f)) * dt);
+        app->preview_start_scale = move_towards(app->preview_start_scale, hs ? 1.10f : 1.0f, (0.10f / (hs ? 0.083f : 0.133f)) * dt);
+    }
+
+    /* Wii Options & Data Mgmt Cards (it_ObjSetUp_a_SetUpFoucusIn/Out): 7f (0.117s) <-> 1.07x */
+    {
+        bool hd = (app->screen == SCREEN_WII_OPTIONS && app->hover_id == 300);
+        bool hw = (app->screen == SCREEN_WII_OPTIONS && app->hover_id == 301);
+        app->opt_data_scale = move_towards(app->opt_data_scale, hd ? 1.07f : 1.0f, (0.07f / (7.0f / 60.0f)) * dt);
+        app->opt_set_scale = move_towards(app->opt_set_scale, hw ? 1.07f : 1.0f, (0.07f / (7.0f / 60.0f)) * dt);
+        for (int i = 0; i < 3; i++) {
+            bool hdm = (app->screen == SCREEN_DATA_MGMT && app->hover_id == 310 + i);
+            app->dm_scale[i] = move_towards(app->dm_scale[i], hdm ? 1.07f : 1.0f, (0.07f / (7.0f / 60.0f)) * dt);
+        }
     }
 
     bool toast_active = (app->toast_msg[0] != '\0' && SDL_GetTicks() < app->toast_until);
@@ -496,24 +543,32 @@ void state_step_animations(AppState *app, float dt) {
         app->toast_msg[0] = '\0';
     }
 
-    /* Horizontal page slide */
-    if (fabsf(app->page_slide_x) > 0.5f) {
-        app->page_slide_x *= expf(-12.0f * dt);
-        if (fabsf(app->page_slide_x) <= 1.0f) {
+    /* Horizontal page slide: exact 20 frames (0.333s) per my_IplTop_a.brlan N_ChAll.tx */
+    if (app->page_slide_t < 1.0f) {
+        app->page_slide_t += dt / (20.0f / 60.0f);
+        if (app->page_slide_t >= 1.0f) {
+            app->page_slide_t = 1.0f;
             app->page_slide_x = 0.0f;
             app->prev_page = app->current_page;
+        } else {
+            float e = smoothstep01(app->page_slide_t);
+            app->page_slide_x = (1.0f - e) * (float)app->page_slide_dir * 1280.0f;
         }
     } else {
         app->page_slide_x = 0.0f;
         app->prev_page = app->current_page;
     }
 
-    /* Horizontal Settings page slide */
-    if (fabsf(app->settings_slide_x) > 0.5f) {
-        app->settings_slide_x *= expf(-12.0f * dt);
-        if (fabsf(app->settings_slide_x) <= 1.0f) {
+    /* Horizontal Settings page slide: exact 20 frames (0.333s) */
+    if (app->settings_slide_t < 1.0f) {
+        app->settings_slide_t += dt / (20.0f / 60.0f);
+        if (app->settings_slide_t >= 1.0f) {
+            app->settings_slide_t = 1.0f;
             app->settings_slide_x = 0.0f;
             app->prev_settings_page = app->settings_page;
+        } else {
+            float e = smoothstep01(app->settings_slide_t);
+            app->settings_slide_x = (1.0f - e) * (float)app->settings_slide_dir * 1280.0f;
         }
     } else {
         app->settings_slide_x = 0.0f;
@@ -528,16 +583,16 @@ void state_step_animations(AppState *app, float dt) {
         }
     }
 
-    /* Channel zoom-in / zoom-out */
+    /* Channel zoom-in / zoom-out: exact 16 frames (0.267s) per my_TVApear_a_Apear.brlan */
     if (app->screen == SCREEN_CHANNEL_PREVIEW) {
         if (app->zoom_opening) {
-            app->zoom_progress += dt / 0.28f;
+            app->zoom_progress += dt / (16.0f / 60.0f);
             if (app->zoom_progress >= 1.0f) {
                 app->zoom_progress = 1.0f;
                 app->zoom_opening = false;
             }
         } else if (app->zoom_closing) {
-            app->zoom_progress -= dt / 0.24f;
+            app->zoom_progress -= dt / (16.0f / 60.0f);
             if (app->zoom_progress <= 0.0f) {
                 app->zoom_progress = 0.0f;
                 app->zoom_closing = false;
@@ -552,10 +607,10 @@ void state_step_animations(AppState *app, float dt) {
         app->zoom_closing = false;
     }
 
-    /* HOME Menu slide-in/out overlay */
+    /* HOME Menu slide-in/out (exact 20f = 0.333s) + bar/capsule hover animations */
     if (app->screen == SCREEN_HOME_MENU) {
         if (app->home_closing) {
-            app->home_anim -= dt / 0.18f;
+            app->home_anim -= dt / (20.0f / 60.0f);
             if (app->home_anim <= 0.0f) {
                 app->home_anim = 0.0f;
                 app->home_closing = false;
@@ -567,12 +622,26 @@ void state_step_animations(AppState *app, float dt) {
                 }
             }
         } else if (app->home_anim < 1.0f) {
-            app->home_anim += dt / 0.20f;
+            app->home_anim += dt / (20.0f / 60.0f);
             if (app->home_anim > 1.0f) app->home_anim = 1.0f;
+        }
+        bool h_top = (app->hover_id == 400);
+        bool h_bot = (app->hover_id == 404);
+        app->home_bar_top_hover = move_towards(app->home_bar_top_hover, h_top ? 1.0f : 0.0f,
+                                               dt / (h_top ? (5.0f / 60.0f) : (10.0f / 60.0f)));
+        app->home_bar_bot_hover = move_towards(app->home_bar_bot_hover, h_bot ? 1.0f : 0.0f,
+                                               dt / (10.0f / 60.0f));
+        for (int i = 0; i < 4; i++) {
+            bool h_b = (app->hover_id == 400 + i);
+            app->home_btn_scale[i] = move_towards(app->home_btn_scale[i], h_b ? 1.07f : 1.0f,
+                                                  (0.07f / (5.0f / 60.0f)) * dt);
         }
     } else {
         app->home_anim = 0.0f;
         app->home_closing = false;
+        app->home_bar_top_hover = 0.0f;
+        app->home_bar_bot_hover = 0.0f;
+        for (int i = 0; i < 4; i++) app->home_btn_scale[i] = 1.0f;
     }
 
     if (app->transition_alpha > 0.0f) {
@@ -588,9 +657,14 @@ void state_step_animations(AppState *app, float dt) {
         }
     }
 
+    /* Boot Clock Crossfade: hold Wii Menu briefly (1.0s), then 26f (0.433s) my_Clock_a_Change */
     if (app->screen != SCREEN_HEALTH && app->boot_clock_fade < 1.0f) {
-        app->boot_clock_fade += dt * 0.42f;
-        if (app->boot_clock_fade > 1.0f) app->boot_clock_fade = 1.0f;
+        if (app->clock_change_t < 1.0f) {
+            app->clock_change_t += dt;
+        } else {
+            app->boot_clock_fade += dt / (26.0f / 60.0f);
+            if (app->boot_clock_fade > 1.0f) app->boot_clock_fade = 1.0f;
+        }
     }
 
     if (app->shop_downloading_id >= 0) {

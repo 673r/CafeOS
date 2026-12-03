@@ -1,7 +1,6 @@
 [Unit]
-Description=CafeOS Wii System Menu Shell (Cage Wayland Kiosk)
-After=systemd-user-sessions.service dbus.service seatd.service cafe-iosd.service NetworkManager.service bluetooth.service
-Wants=cafe-iosd.service
+Description=CafeOS Pure Wii NAND Console (Cage Wayland Kiosk)
+After=systemd-user-sessions.service dbus.service seatd.service NetworkManager.service bluetooth.service cafeos-games-mount.service
 Conflicts=getty@tty1.service
 
 [Service]
@@ -15,6 +14,7 @@ TTYVTDisallocate=yes
 StandardInput=tty
 StandardOutput=journal
 StandardError=journal
+ExecStartPre=+-/bin/sh -c 'command -v rfkill >/dev/null 2>&1 && rfkill unblock bluetooth || true'
 ExecStart=/usr/local/bin/cafeos-session.sh
 Restart=always
 RestartSec=2

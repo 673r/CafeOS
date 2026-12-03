@@ -38,6 +38,13 @@ case "$GPU_MODE" in
         ;;
 esac
 
+# Best-effort Bluetooth power-on when real Bluetooth adapter hardware is present
+if compgen -G "/sys/class/bluetooth/hci*" >/dev/null 2>&1 && command -v bluetoothctl >/dev/null 2>&1; then
+    (
+        timeout 1 bluetoothctl power on </dev/null >/dev/null 2>&1 || true
+    ) &
+fi
+
 # Start PipeWire audio stack only if user systemd hasn't already created pipewire-0
 if [ ! -S "$XDG_RUNTIME_DIR/pipewire-0" ] && command -v pipewire >/dev/null 2>&1 && ! pgrep -u "$(id -u)" -x pipewire >/dev/null 2>&1; then
     pipewire >/dev/null 2>&1 &
@@ -47,5 +54,14 @@ if [ ! -S "$XDG_RUNTIME_DIR/pipewire-0" ] && command -v pipewire >/dev/null 2>&1
     fi
 fi
 
-# Launch Wayland kiosk compositor directly into CafeOS Wii Shell
+# Pure Wii NAND Appliance mode: boot straight into the genuine Wii System Menu
+NAND_DIR="/var/lib/cafeos/nand"
+if [ ! -f /etc/cafeos/use-legacy-shell ] && \
+   [ -f "$NAND_DIR/title/00000001/00000002/content/title.tmd" ] && \
+   [ -f "$NAND_DIR/sys/uid.sys" ]; then
+    echo "CAFEOS_PURE_NAND_BOOT=1" >&2
+    exec cage -s -- /usr/local/bin/cafeos-launch-dolphin.sh nand "$NAND_DIR" 1 1
+fi
+
+# Fallback to legacy CafeOS Wii Shell when no NAND is installed yet
 exec cage -s -- /usr/bin/cafeos-shell

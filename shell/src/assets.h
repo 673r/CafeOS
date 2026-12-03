@@ -57,6 +57,7 @@ typedef struct {
     SDL_Texture *preview_tv_frame;
     SDL_Texture *disc_spinner;
     SDL_Texture *disc_gc_mini;
+    SDL_Texture *disc_shadow;
     SDL_Texture *msg_board_bg;
     SDL_Texture *msg_memo_card;
     SDL_Texture *msg_envelope_card;

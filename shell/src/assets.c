@@ -161,6 +161,7 @@ static const AssetEntry k_asset_table[] = {
     {offsetof(UIAssets, preview_tv_frame),     "preview_tv_frame.png"},
     {offsetof(UIAssets, disc_spinner),         "disc_spinner.png"},
     {offsetof(UIAssets, disc_gc_mini),         "disc_gc_mini.png"},
+    {offsetof(UIAssets, disc_shadow),          "disc_shadow.png"},
     {offsetof(UIAssets, msg_board_bg),         "msg_board_bg.png"},
     {offsetof(UIAssets, msg_memo_card),        "msg_memo_card.png"},
     {offsetof(UIAssets, msg_envelope_card),    "msg_envelope_card.png"},

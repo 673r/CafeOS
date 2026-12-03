@@ -188,6 +188,7 @@ typedef struct {
     float tile_scale[SLOTS_PER_PAGE];
     float btn_wii_scale;
     float btn_mail_scale;
+    float btn_sd_scale;
     float arrow_l_scale;
     float arrow_r_scale;
     float preview_back_scale;
@@ -208,22 +209,30 @@ typedef struct {
     float zoom_origin_w;
     float zoom_origin_h;
 
-    /* Wii Menu horizontal page slide & Settings slide */
+    /* Wii Menu horizontal page slide & Settings slide (exact 20f BRLAN curve) */
     float page_slide_x;
+    float page_slide_t;
+    int page_slide_dir;
     int prev_page;
     float settings_slide_x;
+    float settings_slide_t;
+    int settings_slide_dir;
     int prev_settings_page;
     float click_flash_timer;
     int click_flash_id;
     uint32_t health_start_tick;
 
-    /* Wii HOME Menu slide-in/out overlay */
+    /* Wii HOME Menu slide-in/out overlay + bar/capsule hover curves */
     float home_anim;
     bool home_closing;
+    float home_bar_top_hover;
+    float home_bar_bot_hover;
+    float home_btn_scale[4];
 
-    /* Hover tooltip fade */
+    /* Hover tooltip fade + Clock crossfade hold */
     float tooltip_alpha;
     int tooltip_slot;
+    float clock_change_t;
 
     char toast_msg[160];
     uint32_t toast_until;

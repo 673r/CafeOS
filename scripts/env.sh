@@ -1,7 +1,15 @@
 #!/usr/bin/env bash
-# Sources MUFO2-isolated tooling environment so zero Docker/Colima/Lima/cache files hit / or ~.
+# Sources workspace-isolated tooling environment so zero Docker/Colima/Lima/cache files hit / or ~.
 
-export CAFEOS_ROOT="/Volumes/MUFO2/CafeOS"
+if [ -n "${BASH_VERSION:-}" ]; then
+    _cafeos_env_src="${BASH_SOURCE[0]}"
+elif [ -n "${ZSH_VERSION:-}" ]; then
+    _cafeos_env_src="${(%):-%N}"
+else
+    _cafeos_env_src="$0"
+fi
+CAFEOS_ROOT="${CAFEOS_ROOT:-$(cd "$(dirname "$_cafeos_env_src")/.." && pwd)}"
+export CAFEOS_ROOT
 export CAFEOS_TOOLING="$CAFEOS_ROOT/.tooling"
 
 export COLIMA_HOME="$CAFEOS_TOOLING/colima"

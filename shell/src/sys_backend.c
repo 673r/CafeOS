@@ -192,10 +192,12 @@ void sys_refresh_status(AppState *app) {
                                   access("/usr/bin/dolphin-emu", X_OK) == 0 ||
                                   access("/usr/bin/dolphin-emu-nogui", X_OK) == 0);
 
-    /* User NAND check */
+    /* User NAND check: require both uid.sys and System Menu title.tmd */
     char nand_marker[560];
+    char nand_tmd[560];
     snprintf(nand_marker, sizeof(nand_marker), "%s/sys/uid.sys", app->nand_path);
-    app->sys.nand_present = file_exists(nand_marker);
+    snprintf(nand_tmd, sizeof(nand_tmd), "%s/title/00000001/00000002/content/title.tmd", app->nand_path);
+    app->sys.nand_present = file_exists(nand_marker) && file_exists(nand_tmd);
 
     /* Helper-backed queries */
     cafe_ipc_refresh(&app->cafe_ipc);

@@ -36,4 +36,4 @@ docker run --rm --privileged \
 colima ssh -- sudo fstrim -av >/dev/null 2>&1 || true
 
 echo "[CafeOS] Build complete. Disk usage:"
-df -h /Volumes/MUFO2 /
+df -h "$CAFEOS_ROOT" /

@@ -22,15 +22,17 @@ fi
 QEMU_SMP="${QEMU_SMP:-$DEFAULT_SMP}"
 QEMU_MEM="${QEMU_MEM:-4096}"
 HEADLESS_VERIFY=0
+NAND_VERIFY=0
 UEFI_MODE=0
 
 for arg in "$@"; do
     case "$arg" in
         --headless-verify) HEADLESS_VERIFY=1 ;;
+        --nand-verify) HEADLESS_VERIFY=1; NAND_VERIFY=1 ;;
         --uefi) UEFI_MODE=1 ;;
         *)
             echo "Unknown option: $arg" >&2
-            echo "Usage: $0 [--headless-verify] [--uefi]" >&2
+            echo "Usage: $0 [--headless-verify] [--nand-verify] [--uefi]" >&2
             exit 2
             ;;
     esac
@@ -304,6 +306,138 @@ PYEOF
     ls -lh "$OUT_DIR"/verify-*
 }
 
+run_qmp_nand_verify() {
+    local qmp_sock="$1"
+    local serial_log="$2"
+
+    echo "[CafeOS NAND Verify] Waiting for CAFEOS_PURE_NAND_BOOT=1 and CAFEOS_DOLPHIN_START mode=nand..."
+    local deadline=$((SECONDS + 90))
+    local seen_pure=0 seen_dolphin=0
+    while [ $SECONDS -lt $deadline ]; do
+        grep -qE "CAFEOS_PURE_NAND_BOOT=1|CAFEOS_AUTOBOOT_REAL_NAND" "$serial_log" 2>/dev/null && seen_pure=1
+        grep -q "CAFEOS_DOLPHIN_START mode=nand" "$serial_log" 2>/dev/null && seen_dolphin=1
+        if [ "$seen_pure" -eq 1 ] && [ "$seen_dolphin" -eq 1 ]; then
+            echo "[CafeOS NAND Verify] Pure NAND auto-boot detected!"
+            break
+        fi
+        sleep 1
+    done
+
+    if [ "$seen_dolphin" -ne 1 ]; then
+        echo "[CafeOS NAND Verify] ERROR: Timed out waiting for CAFEOS_DOLPHIN_START mode=nand (pure=$seen_pure)" >&2
+        tail -n 60 "$serial_log" >&2 || true
+        return 1
+    fi
+
+    if grep -q "CAFEOS_SHELL_READY" "$serial_log" 2>/dev/null; then
+        echo "[CafeOS NAND Verify] ERROR: Legacy cafeos-shell started during Pure NAND boot!" >&2
+        return 1
+    fi
+    grep -m1 "CAFEOS_DOLPHIN_START" "$serial_log" || true
+
+    echo "[CafeOS NAND Verify] Waiting 14s for Wii System Menu 4.3E boot..."
+    sleep 14
+    python3 - "$qmp_sock" "$OUT_DIR" <<'PYEOF'
+import json, socket, sys, time
+
+sock_path, out_dir = sys.argv[1:3]
+s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+s.settimeout(10)
+s.connect(sock_path)
+
+def recv_msg():
+    buf = b""
+    while True:
+        chunk = s.recv(4096)
+        if not chunk:
+            break
+        buf += chunk
+        if b"\n" in buf:
+            for line in buf.splitlines():
+                line = line.strip()
+                if not line:
+                    continue
+                obj = json.loads(line.decode("utf-8"))
+                if "return" in obj or "error" in obj or "QMP" in obj:
+                    return obj
+    return {}
+
+def cmd(execute, arguments=None):
+    payload = {"execute": execute}
+    if arguments is not None:
+        payload["arguments"] = arguments
+    s.sendall((json.dumps(payload) + "\r\n").encode("utf-8"))
+    return recv_msg()
+
+def move_abs(x, y):
+    ax = int(max(0, min(32767, x * 32767 // 1280)))
+    ay = int(max(0, min(32767, y * 32767 // 720)))
+    cmd("input-send-event", {"events": [
+        {"type": "abs", "data": {"axis": "x", "value": ax}},
+        {"type": "abs", "data": {"axis": "y", "value": ay}},
+    ]})
+
+def click_abs(x, y):
+    move_abs(x, y)
+    time.sleep(0.5)
+    cmd("input-send-event", {"events": [{"type": "btn", "data": {"down": True, "button": "left"}}]})
+    time.sleep(0.4)
+    cmd("input-send-event", {"events": [{"type": "btn", "data": {"down": False, "button": "left"}}]})
+
+recv_msg()
+cmd("qmp_capabilities")
+
+cmd("screendump", {"filename": f"{out_dir}/verify-nand-1-health.ppm"})
+time.sleep(0.3)
+
+# Pass Health & Safety screen -> wait 16s for full Wii System Menu 4.3E fade-in on CPU llvmpipe
+cmd("send-key", {"keys": [{"type": "qcode", "data": "ret"}]})
+time.sleep(0.3)
+click_abs(640, 360)
+time.sleep(16.0)
+
+move_abs(640, 360)
+time.sleep(0.6)
+cmd("screendump", {"filename": f"{out_dir}/verify-nand-2-menu.ppm"})
+time.sleep(0.3)
+
+# Hover Mii Channel (Slot 1, top row 2nd tile) and press A (Click + Return)
+move_abs(495, 195)
+time.sleep(1.5)
+click_abs(495, 195)
+cmd("send-key", {"keys": [{"type": "qcode", "data": "ret"}]})
+time.sleep(7.0)
+cmd("screendump", {"filename": f"{out_dir}/verify-nand-3-action.ppm"})
+time.sleep(0.3)
+
+# Hover Start button on Mii Channel banner and press A -> verify real Mii Channel boots!
+move_abs(860, 610)
+time.sleep(1.5)
+click_abs(860, 610)
+cmd("send-key", {"keys": [{"type": "qcode", "data": "ret"}]})
+time.sleep(16.0)
+cmd("screendump", {"filename": f"{out_dir}/verify-nand-4-wiihome.ppm"})
+time.sleep(0.3)
+
+# Open Real Nintendo Wii HOME Menu via F2
+cmd("send-key", {"keys": [{"type": "qcode", "data": "f2"}]})
+time.sleep(2.5)
+cmd("screendump", {"filename": f"{out_dir}/verify-nand-5-wiihome-menu.ppm"})
+time.sleep(0.3)
+
+cmd("system_powerdown")
+s.close()
+PYEOF
+
+    if command -v sips >/dev/null 2>&1; then
+        for f in verify-nand-1-health verify-nand-2-menu verify-nand-3-action verify-nand-4-wiihome verify-nand-5-wiihome-menu; do
+            [ -f "$OUT_DIR/${f}.ppm" ] && sips -s format png "$OUT_DIR/${f}.ppm" --out "$OUT_DIR/${f}.png" >/dev/null 2>&1 || true
+        done
+    fi
+    echo "[CafeOS NAND Verify] Screenshots saved in $OUT_DIR"
+    ls -lh "$OUT_DIR"/verify-nand-* 2>/dev/null || true
+}
+
 if [ "$ARCH" = "arm64" ]; then
     QEMU_BIN="qemu-system-aarch64"
     VMLINUZ="$OUT_DIR/vmlinuz"
@@ -342,11 +476,20 @@ if [ "$ARCH" = "arm64" ]; then
             -no-reboot &
         QEMU_PID=$!
 
-        if ! run_qmp_verify "$QMP_SOCK" "$SERIAL_LOG"; then
-            kill "$QEMU_PID" >/dev/null 2>&1 || true
-            wait "$QEMU_PID" >/dev/null 2>&1 || true
-            pkill -f "$PAD_HOST_BIN" >/dev/null 2>&1 || true
-            exit 1
+        if [ "$NAND_VERIFY" -eq 1 ]; then
+            if ! run_qmp_nand_verify "$QMP_SOCK" "$SERIAL_LOG"; then
+                kill "$QEMU_PID" >/dev/null 2>&1 || true
+                wait "$QEMU_PID" >/dev/null 2>&1 || true
+                pkill -f "$PAD_HOST_BIN" >/dev/null 2>&1 || true
+                exit 1
+            fi
+        else
+            if ! run_qmp_verify "$QMP_SOCK" "$SERIAL_LOG"; then
+                kill "$QEMU_PID" >/dev/null 2>&1 || true
+                wait "$QEMU_PID" >/dev/null 2>&1 || true
+                pkill -f "$PAD_HOST_BIN" >/dev/null 2>&1 || true
+                exit 1
+            fi
         fi
         for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16; do
             if ! kill -0 "$QEMU_PID" >/dev/null 2>&1; then

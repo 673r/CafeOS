@@ -17,7 +17,7 @@ mkdir -p "$WORKSPACE/os/tools/build"
 gcc -O2 -Wall -Wextra -o "$WORKSPACE/os/tools/build/cafeos-gpu-probe" "$WORKSPACE/os/tools/cafeos-gpu-probe.c"
 gcc -O2 -Wall -Wextra -o "$WORKSPACE/os/tools/build/cafeos-pad-bridge" "$WORKSPACE/os/tools/cafeos-pad-bridge.c"
 gcc -O2 -Wall -Wextra -o "$WORKSPACE/os/tools/build/cafeos-pad-probe" "$WORKSPACE/os/tools/cafeos-pad-probe.c" $(pkg-config --cflags --libs sdl2)
-gcc -O2 -Wall -Wextra -shared -fPIC -o "$WORKSPACE/os/tools/build/libcafeos-dolphin-noesc.so" "$WORKSPACE/os/tools/cafeos-dolphin-noesc.c" -ldl
+gcc -O2 -Wall -Wextra -shared -fPIC -o "$WORKSPACE/os/tools/build/libcafeos-dolphin-noesc.so" "$WORKSPACE/os/tools/cafeos-dolphin-noesc.c" -lX11 -ldl
 
 echo "[CafeOS Sync] Replaying/checking ext4 journal before injection..."
 e2fsck -fy "$ROOTFS_IMG" || true
@@ -50,11 +50,9 @@ write $WORKSPACE/os/tools/build/libcafeos-dolphin-noesc.so /usr/lib/libcafeos-do
 set_inode_field /usr/lib/libcafeos-dolphin-noesc.so mode 0100644
 
 rm /etc/systemd/system/cafe-iosd.service
-write $WORKSPACE/os/rootfs-overlay/etc/systemd/system/cafe-iosd.service /etc/systemd/system/cafe-iosd.service
-set_inode_field /etc/systemd/system/cafe-iosd.service mode 0100644
+symlink /etc/systemd/system/cafe-iosd.service /dev/null
 
 rm /etc/systemd/system/multi-user.target.wants/cafe-iosd.service
-symlink /etc/systemd/system/multi-user.target.wants/cafe-iosd.service /etc/systemd/system/cafe-iosd.service
 
 rm /etc/systemd/system/cafeos-pad-bridge.service
 write $WORKSPACE/os/rootfs-overlay/etc/systemd/system/cafeos-pad-bridge.service /etc/systemd/system/cafeos-pad-bridge.service
@@ -73,6 +71,82 @@ set_inode_field /etc/systemd/system/cafeos-games-mount.service mode 0100644
 
 rm /etc/systemd/system/multi-user.target.wants/cafeos-games-mount.service
 symlink /etc/systemd/system/multi-user.target.wants/cafeos-games-mount.service /etc/systemd/system/cafeos-games-mount.service
+
+rm /etc/systemd/system/multi-user.target.wants/bluetooth.service
+symlink /etc/systemd/system/multi-user.target.wants/bluetooth.service /usr/lib/systemd/system/bluetooth.service
+
+rm /etc/systemd/system/graphical.target.wants/udisks2.service
+rm /etc/systemd/system/udisks2.service
+symlink /etc/systemd/system/udisks2.service /dev/null
+
+rm /etc/systemd/system/network-online.target.wants/NetworkManager-wait-online.service
+rm /etc/systemd/system/NetworkManager-wait-online.service
+symlink /etc/systemd/system/NetworkManager-wait-online.service /dev/null
+
+rm /etc/systemd/system/timers.target.wants/apt-daily.timer
+rm /etc/systemd/system/apt-daily.timer
+symlink /etc/systemd/system/apt-daily.timer /dev/null
+
+rm /etc/systemd/system/timers.target.wants/apt-daily-upgrade.timer
+rm /etc/systemd/system/apt-daily-upgrade.timer
+symlink /etc/systemd/system/apt-daily-upgrade.timer /dev/null
+
+rm /etc/systemd/system/timers.target.wants/dpkg-db-backup.timer
+rm /etc/systemd/system/dpkg-db-backup.timer
+symlink /etc/systemd/system/dpkg-db-backup.timer /dev/null
+
+rm /etc/systemd/system/timers.target.wants/fstrim.timer
+rm /etc/systemd/system/fstrim.timer
+symlink /etc/systemd/system/fstrim.timer /dev/null
+
+rm /etc/systemd/system/sysinit.target.wants/systemd-pstore.service
+rm /etc/systemd/system/systemd-pstore.service
+symlink /etc/systemd/system/systemd-pstore.service /dev/null
+
+rm /etc/systemd/system/getty@tty2.service
+symlink /etc/systemd/system/getty@tty2.service /dev/null
+rm /etc/systemd/system/getty@tty3.service
+symlink /etc/systemd/system/getty@tty3.service /dev/null
+rm /etc/systemd/system/getty@tty4.service
+symlink /etc/systemd/system/getty@tty4.service /dev/null
+rm /etc/systemd/system/getty@tty5.service
+symlink /etc/systemd/system/getty@tty5.service /dev/null
+rm /etc/systemd/system/getty@tty6.service
+symlink /etc/systemd/system/getty@tty6.service /dev/null
+rm /etc/systemd/system/console-getty.service
+symlink /etc/systemd/system/console-getty.service /dev/null
+
+mkdir /etc/bluetooth
+rm /etc/bluetooth/input.conf
+write $WORKSPACE/os/rootfs-overlay/etc/bluetooth/input.conf /etc/bluetooth/input.conf
+set_inode_field /etc/bluetooth/input.conf mode 0100644
+
+rm /etc/bluetooth/main.conf
+write $WORKSPACE/os/rootfs-overlay/etc/bluetooth/main.conf /etc/bluetooth/main.conf
+set_inode_field /etc/bluetooth/main.conf mode 0100644
+
+mkdir /etc/modules-load.d
+rm /etc/modules-load.d/cafeos-wii.conf
+write $WORKSPACE/os/rootfs-overlay/etc/modules-load.d/cafeos-wii.conf /etc/modules-load.d/cafeos-wii.conf
+set_inode_field /etc/modules-load.d/cafeos-wii.conf mode 0100644
+
+mkdir /etc/udev
+mkdir /etc/udev/rules.d
+rm /etc/udev/rules.d/51-wiimote.rules
+write $WORKSPACE/os/rootfs-overlay/etc/udev/rules.d/51-wiimote.rules /etc/udev/rules.d/51-wiimote.rules
+set_inode_field /etc/udev/rules.d/51-wiimote.rules mode 0100644
+
+mkdir /etc/pipewire
+mkdir /etc/pipewire/pipewire.conf.d
+rm /etc/pipewire/pipewire.conf.d/99-cafeos-audio.conf
+write $WORKSPACE/os/rootfs-overlay/etc/pipewire/pipewire.conf.d/99-cafeos-audio.conf /etc/pipewire/pipewire.conf.d/99-cafeos-audio.conf
+set_inode_field /etc/pipewire/pipewire.conf.d/99-cafeos-audio.conf mode 0100644
+
+mkdir /etc/wireplumber
+mkdir /etc/wireplumber/wireplumber.conf.d
+rm /etc/wireplumber/wireplumber.conf.d/99-cafeos-alsa.conf
+write $WORKSPACE/os/rootfs-overlay/etc/wireplumber/wireplumber.conf.d/99-cafeos-alsa.conf /etc/wireplumber/wireplumber.conf.d/99-cafeos-alsa.conf
+set_inode_field /etc/wireplumber/wireplumber.conf.d/99-cafeos-alsa.conf mode 0100644
 
 rm /usr/local/bin/cafeos-session.sh
 write $WORKSPACE/os/rootfs-overlay/usr/local/bin/cafeos-session.sh /usr/local/bin/cafeos-session.sh
@@ -124,9 +198,11 @@ for wav in "$WORKSPACE"/shell/assets/sfx/*.wav; do
 done | debugfs -w "$ROOTFS_IMG" >/dev/null
 
 echo "[CafeOS Sync] Verifying injected files in $ROOTFS_IMG..."
-debugfs "$ROOTFS_IMG" -R "stat /usr/bin/cafe-iosd" | grep -E 'Type:|Mode:'
-debugfs "$ROOTFS_IMG" -R "stat /usr/bin/cafeos-shell" | grep -E 'Type:|Mode:'
+debugfs "$ROOTFS_IMG" -R "stat /usr/bin/cafeos-gpu-probe" | grep -E 'Type:|Mode:'
 debugfs "$ROOTFS_IMG" -R "stat /usr/lib/libcafeos-dolphin-noesc.so" | grep -E 'Type:|Mode:'
-debugfs "$ROOTFS_IMG" -R "stat /usr/lib/aarch64-linux-gnu/libvulkan_virtio.so" | grep -E 'Type:|Mode:'
-debugfs "$ROOTFS_IMG" -R "stat /usr/share/vulkan/icd.d/virtio_icd.json" | grep -E 'Type:|Mode:'
+debugfs "$ROOTFS_IMG" -R "stat /usr/local/bin/cafeos-session.sh" | grep -E 'Type:|Mode:'
+debugfs "$ROOTFS_IMG" -R "stat /usr/local/bin/cafeos-launch-dolphin.sh" | grep -E 'Type:|Mode:'
+debugfs "$ROOTFS_IMG" -R "stat /etc/bluetooth/input.conf" | grep -E 'Type:|Mode:'
+debugfs "$ROOTFS_IMG" -R "stat /etc/bluetooth/main.conf" | grep -E 'Type:|Mode:'
+debugfs "$ROOTFS_IMG" -R "stat /etc/udev/rules.d/51-wiimote.rules" | grep -E 'Type:|Mode:'
 echo "[CafeOS Sync] Injection complete!"

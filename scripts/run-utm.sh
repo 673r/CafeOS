@@ -118,7 +118,7 @@ with_qmp = int(with_qmp_s)
 qmp_port = int(qmp_port_s)
 debug_log = bool(int(dbg_s))
 
-kernel_cmdline = '"root=LABEL=CAFEOS_ROOT rw loglevel=3 vt.global_cursor_default=0 console=ttyAMA0 video=Virtual-1:1920x1080@60"'
+kernel_cmdline = '"root=LABEL=CAFEOS_ROOT rw quiet loglevel=0 rd.systemd.show_status=false systemd.show_status=false vt.global_cursor_default=0 console=ttyAMA0 video=Virtual-1:1920x1080@60"'
 if with_qmp:
     kernel_cmdline = '"root=LABEL=CAFEOS_ROOT rw loglevel=3 vt.global_cursor_default=0 console=ttyAMA0 video=Virtual-1:1920x1080@60 systemd.journald.forward_to_console=1"'
 
@@ -174,7 +174,7 @@ cfg = {
     "Display": [
         {
             "DownscalingFilter": "Linear",
-            "DynamicResolution": True,
+            "DynamicResolution": False,
             "Hardware": "virtio-gpu-gl-pci",
             "NativeResolution": True,
             "UpscalingFilter": "Linear",
@@ -182,7 +182,7 @@ cfg = {
     ],
     "Sound": [
         {
-            "Hardware": "virtio-sound-pci",
+            "Hardware": "intel-hda",
         }
     ],
     "Network": [

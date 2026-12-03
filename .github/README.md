@@ -1,108 +1,21 @@
 # CafeOS Development
 
-This directory contains GitHub-specific files for the CafeOS project.
+This directory contains repository metadata for CafeOS (Pure Wii NAND Console Appliance).
 
-## 🚀 Quick Links
+## Quick Links
 
 - [Main README](../README.md)
-- [Quick Start Guide](../QUICKSTART.md)
-- [Build Guide](../docs/BUILD_GUIDE.md)
-- [Wii U Emulation Guide](../docs/WIIU_EMULATION.md)
-- [UTM Testing](../UTM_TEST.md)
+- [Changelog](../CHANGELOG.md)
+- [License](../LICENSE)
 
-## 📋 Project Status
+## Architecture Overview
 
-**Current Version:** 2.0.0 - Wii U Emulation Edition
+- Minimal Debian ARM64/AMD64 appliance (`systemd` + `cage` Wayland kiosk + Dolphin Engine)
+- Direct-to-NAND boot (`0000000100000002`) with clean-room BYO-NAND staging (`tools/install_byo_nand.py`)
+- Raspberry Pi 4 / Pi 5 SD card image builder (`scripts/build-rpi-image.sh`)
+- Apple Silicon UTM VirGL/Venus bundle runner (`scripts/run-utm.sh`)
+- Universal Bluetooth & USB controller / 6-axis motion support (`os/rootfs-overlay/etc/udev/rules.d/51-wiimote.rules`)
 
-**Status:** ✅ Functional - Ready for testing
+## Legal
 
-### Features
-
-- ✅ Buildroot-based minimal Linux
-- ✅ Qt6 EGLFS native shell
-- ✅ Wii U game launcher
-- ✅ Cemu emulator integration
-- ✅ Silent boot with Plymouth
-- ✅ Systemd auto-launch
-- ✅ Docker build environment
-
-### In Progress
-
-- 🔄 Performance optimization
-- 🔄 Additional game compatibility
-- 🔄 Controller mapping improvements
-- 🔄 Network game loading
-
-### Planned
-
-- 📅 OTA updates
-- 📅 Web-based configuration
-- 📅 Save state management
-- 📅 Achievement system
-- 📅 Multiplayer support
-
-## 🤝 Contributing
-
-We welcome contributions! Please see [CONTRIBUTING.md](../CONTRIBUTING.md) for guidelines.
-
-### Areas Needing Help
-
-- **Performance**: Optimize Cemu for Raspberry Pi
-- **Compatibility**: Test more games
-- **UI/UX**: Improve shell interface
-- **Documentation**: Translate to other languages
-- **Testing**: Report bugs and issues
-
-## 📊 Compatibility
-
-### Tested Hardware
-
-- ✅ Raspberry Pi 4 (4GB) - Recommended
-- ✅ Raspberry Pi 4 (8GB) - Best performance
-- ⚠️ Raspberry Pi 4 (2GB) - Limited
-- ❌ Raspberry Pi 3 - Not supported
-
-### Tested Games
-
-See [COMPATIBILITY.md](../COMPATIBILITY.md) for full list.
-
-**Well-Performing:**
-- Super Mario Maker
-- New Super Mario Bros. U
-- Shovel Knight
-
-**Moderate:**
-- Super Mario 3D World
-- Donkey Kong Country
-
-**Challenging:**
-- Zelda: Breath of the Wild
-- Xenoblade Chronicles X
-
-## 🐛 Known Issues
-
-See [Issues](https://github.com/673r/CafeOS/issues) page.
-
-### Critical
-
-None currently
-
-### Minor
-
-- Shader compilation slow on first launch
-- Some games show graphical glitches
-- Audio may desync in heavy scenes
-
-## 📞 Support
-
-- **Issues**: [GitHub Issues](https://github.com/673r/CafeOS/issues)
-- **Discussions**: [GitHub Discussions](https://github.com/673r/CafeOS/discussions)
-- **Discord**: [Join our server](#) (coming soon)
-
-## 📄 License
-
-MIT License - See [LICENSE](../LICENSE) for details.
-
-## ⚠️ Legal
-
-This project is for educational purposes. Only use games you legally own. Not affiliated with Nintendo.
+This project is strictly clean-room and educational. No Nintendo binaries, keys, or game files are included.
