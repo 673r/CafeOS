@@ -1,11 +1,11 @@
 # CafeOS (Wii Edition)
 
-CafeOS is a **Pure Wii NAND Console Appliance OS** built on a stripped, kiosk-hardened Debian ARM64 base (`systemd` + `cage` Wayland + Dolphin Engine). When a clean-room user-supplied Wii NAND is staged, CafeOS boots in ~4 seconds directly into the genuine Nintendo Wii System Menu—no desktop environment, no shell prompt, no Linux bloat.
+CafeOS is an open-source, **Dolphin-powered Wii Console Operating System** built on a minimal, kiosk-hardened Debian ARM64 base (`systemd` + `cage` Wayland + Dolphin Engine). When staged with a user-supplied clean-room Wii NAND, powering on a **Raspberry Pi 4 / Pi 5** (or Mac/PC) boots in ~4 seconds straight into the Wii System Menu—with no desktop environment, no shell prompt, and no Linux UI overhead.
 
 ## Supported Hardware
-- **Raspberry Pi 4 / Pi 5 / CM4 / CM5 (ARM64):** Hardware `vc4-kms-v3d` DRM/KMS + Vulkan/GLES V3D driver, onboard Broadcom Wi-Fi & Bluetooth (`firmware-brcm80211`, `dtparam=krnbt=on`), ready-to-flash MBR SD card builder.
+- **Raspberry Pi 4 / Pi 5 / CM4 / CM5 (ARM64):** Hardware `vc4-kms-v3d` DRM/KMS + Mesa V3DV Vulkan (`broadcom_icd`) and OpenGL ES 3.1, onboard Broadcom Wi-Fi (`brcmfmac`) & Bluetooth (`BCM4345C0.hcd` via `bluez-firmware`, `dtparam=krnbt=on`), automatic USB flash drive mounting (`/media/games` or label `CAFEOS_GAMES`), and a ready-to-flash MBR SD card builder.
 - **Apple Silicon Mac (UTM VirGL / Venus):** Native ARM64 HVF virtualization with `virtio-gpu-gl-pci` Venus/Vulkan + Hybrid Ubershaders, `intel-hda` + PipeWire audio, DualShock/Xbox host gamepad bridge (`cafeos-pad-host.swift`), and 1:1 mouse IR tracking.
-- **Generic x86_64 / ARM64 PCs & USB Adapters:** Intel (`iwlwifi`), Realtek (`rtl_bt` / Wi-Fi), Atheros, and MediaTek firmware built-in.
+- **Generic x86_64 / ARM64 PCs & USB Adapters:** Intel (`iwlwifi`), Realtek (`rtl_bt` / Wi-Fi), Atheros, MediaTek firmware, and `exfatprogs` built-in.
 
 ## Plug-and-Play Controller & Motion Support
 All permissions (`51-wiimote.rules`) and kernel drivers (`cafeos-wii.conf`) are preconfigured out of the box:
@@ -53,4 +53,4 @@ Place your decrypted NUSGet titles in `~/Downloads/NUSGet Downloads` (and option
 ```bash
 ./scripts/build-rpi-image.sh
 ```
-Flash `build/out/arm64/cafeos-rpi-arm64.img` to a microSD card using Raspberry Pi Imager ("Use custom") or `dd`. Drop `.rvz` / `.wbfs` / `.iso` game images into `games/` (UTM/QEMU) or `/var/lib/cafeos/games` (Raspberry Pi SD card).
+Flash `build/out/arm64/cafeos-rpi-arm64.img` to a microSD card using Raspberry Pi Imager ("Use custom") or `dd`. Drop `.rvz` / `.wbfs` / `.iso` game images onto a USB drive (auto-mounted at `/media/games`, optionally labeled `CAFEOS_GAMES`), into `/var/lib/cafeos/games` on the SD card, or into `games/` for UTM/QEMU.

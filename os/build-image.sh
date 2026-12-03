@@ -37,7 +37,7 @@ BASE_PKGS=(
     cage seatd libgl1-mesa-dri libegl-mesa0 mesa-vulkan-drivers libsdl2-2.0-0 libsdl2-ttf-2.0-0
     fonts-dejavu-core
     pipewire pipewire-alsa wireplumber alsa-utils
-    bluez network-manager wpasupplicant wireless-regdb
+    bluez bluez-firmware network-manager wpasupplicant wireless-regdb exfatprogs
     firmware-brcm80211 firmware-realtek firmware-iwlwifi firmware-atheros firmware-mediatek firmware-linux-free
 )
 

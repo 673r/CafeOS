@@ -1,12 +1,27 @@
 [Unit]
-Description=Mount QEMU VirtFS Shared Games Folder at /media/games
+Description=Mount Shared or USB Games Folder at /media/games
 DefaultDependencies=no
+After=local-fs.target systemd-udev-settle.service
 Before=cafeos-shell.service
 
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStart=/bin/sh -c 'modprobe 9pnet_virtio 2>/dev/null || true; modprobe 9p 2>/dev/null || true; mkdir -p /media/games; mount -t 9p -o trans=virtio,version=9p2000.L,ro,cache=loose,msize=524288 cafeos_games /media/games 2>/dev/null || mount -t 9p -o trans=virtio,version=9p2000.L,ro,cache=loose,msize=524288 share /media/games 2>/dev/null || true'
+ExecStart=/bin/sh -c 'mkdir -p /media/games; \
+  modprobe 9pnet_virtio 2>/dev/null || true; modprobe 9p 2>/dev/null || true; \
+  if mount -t 9p -o trans=virtio,version=9p2000.L,ro,cache=loose,msize=524288 cafeos_games /media/games 2>/dev/null || \
+     mount -t 9p -o trans=virtio,version=9p2000.L,ro,cache=loose,msize=524288 share /media/games 2>/dev/null; then exit 0; fi; \
+  if [ -e /dev/disk/by-label/CAFEOS_GAMES ] && mount -o ro,nofail /dev/disk/by-label/CAFEOS_GAMES /media/games 2>/dev/null; then exit 0; fi; \
+  for blk in /sys/block/sd* /sys/block/nvme*; do \
+    [ -e "$blk/removable" ] || continue; \
+    [ "$(cat "$blk/removable" 2>/dev/null)" = "1" ] || continue; \
+    bdev="$(basename "$blk")"; \
+    for dev in "/dev/${bdev}"[0-9]* "/dev/${bdev}p"[0-9]* "/dev/${bdev}"; do \
+      [ -b "$dev" ] || continue; \
+      if mount -o ro,nofail "$dev" /media/games 2>/dev/null; then exit 0; fi; \
+    done; \
+  done; \
+  true'
 
 [Install]
 WantedBy=multi-user.target
